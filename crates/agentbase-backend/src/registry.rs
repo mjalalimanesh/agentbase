@@ -29,6 +29,7 @@ pub enum Runtime {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize)]
 pub enum Family {
     Skills,
+    Settings,
     #[serde(rename = "rules")]
     Rules,
     #[serde(rename = "memory")]
@@ -85,7 +86,7 @@ use Runtime::*;
 
 #[rustfmt::skip]
 pub static REGISTRY: &[Integration] = &[
-    integration(ClaudeCode, "Claude Code", &[".claude/skills"], &[Skills, Rules, Memory, Plugins, Mcp], true),
+    integration(ClaudeCode, "Claude Code", &[".claude/skills"], &[Skills, Rules, Memory, Plugins, Mcp, Settings], true),
     integration(Codex, "Codex", &[SHARED], &[Skills, Memory, Plugins, Mcp], true),
     integration(Opencode, "OpenCode", &[SHARED], &[Skills, Plugins, Mcp], true),
     integration(Pi, "Pi", &[".pi/skills", SHARED], &[Skills, Rules, Mcp], true),

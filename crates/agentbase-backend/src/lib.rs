@@ -4,9 +4,11 @@
 pub mod comparison;
 pub mod history;
 pub mod inventory;
+mod json_file;
 pub mod local;
 pub mod model;
 pub mod registry;
+pub mod settings;
 pub mod storage;
 
 use serde::{Deserialize, Serialize};

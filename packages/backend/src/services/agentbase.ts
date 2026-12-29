@@ -15,7 +15,7 @@ const MAX_WORKERS = 4;
 let running = 0;
 
 export type ProjectOperation =
-  | { type: "inventory" | "history" | "capture" }
+  | { type: "inventory" | "history" | "capture" | "settings" }
   | { type: "compare"; from: number; to?: number }
   | { type: "purge"; through: number };
 

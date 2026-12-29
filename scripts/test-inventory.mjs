@@ -89,6 +89,7 @@ await isolatedHome(async fixture => {
       ids(memories).includes(id) && 'memory',
       ids(plugins).includes(id) && 'plugins',
       ids(mcp).includes(id) && 'MCP',
+      id === 'claude-code' && 'Settings',
     ].filter(Boolean),
     write: ['Copy'], liveMcp: ids(mcp).includes(id),
     activity: false, trace: false, security: false,

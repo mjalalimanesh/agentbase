@@ -8,6 +8,7 @@ use agentbase_backend::{
     inventory,
     local::{LocalError, Project, now_ms},
     registry::REGISTRY,
+    settings,
     storage::{Store, StoreError},
 };
 use serde::Deserialize;
@@ -34,6 +35,7 @@ enum Request {
 #[serde(rename_all = "camelCase", tag = "type", deny_unknown_fields)]
 enum Operation {
     Inventory {},
+    Settings {},
     History {},
     Capture {},
     Compare { from: i64, to: Option<i64> },
@@ -83,20 +85,26 @@ fn handle(request: Request) -> Result<Value, Error> {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .ok_or(StoreError::UnsafePath)?;
+    if matches!(op, Operation::Settings {}) {
+        return Ok(json!(settings::inspect(&root, &home)?));
+    }
     let mut store = Store::open(&home, &root.workspace)?;
     let now = now_ms()?;
     match op {
         Operation::History {} => Ok(json!(store.list(now)?)),
         Operation::Capture {} => {
             let inventory = inventory::scan(&root)?;
-            let saved = store.save(&Snapshot::from(&inventory))?;
+            let saved = store.save(
+                &Snapshot::from(&inventory).with_permissions(&settings::inspect(&root, &home)?),
+            )?;
             Ok(json!({ "snapshot": saved, "inventory": inventory }))
         }
         Operation::Compare { from, to } if from > 0 && to.is_none_or(|id| id > 0) => {
             let before = store.load(from, now)?;
             let after = match to {
                 Some(id) => store.load(id, now)?,
-                None => Snapshot::from(&inventory::scan(&root)?),
+                None => Snapshot::from(&inventory::scan(&root)?)
+                    .with_permissions(&settings::inspect(&root, &home)?),
             };
             Ok(json!(compare(&before, &after)?))
         }

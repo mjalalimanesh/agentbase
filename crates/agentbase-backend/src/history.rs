@@ -3,9 +3,11 @@
 use crate::inventory::{Inventory, Reason};
 use crate::model::{ContentId, ResourceId, RevisionId, Workspace};
 use crate::registry::Runtime;
+use crate::settings::{Layer, Rule, SettingsReport, Status};
 use crate::storage::{Store, StoreError};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +41,8 @@ pub struct Snapshot {
     pub observed_at: u64,
     pub resources: Vec<RecordedResource>,
     pub gaps: Vec<Reason>,
+    #[serde(default)]
+    pub permissions: Option<PermissionSnapshot>,
     pub truncated: bool,
 }
 
@@ -105,15 +109,37 @@ impl From<&Inventory> for Snapshot {
             workspace: scan.workspace.clone(),
             observed_at: scan.observed_at,
             resources,
+            permissions: None,
             gaps: scan.gaps.iter().map(|g| g.reason).collect(),
             truncated: scan.truncated,
         }
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionSnapshot {
+    pub rules: BTreeSet<Rule>,
+    pub incomplete: bool,
+}
+
 impl Snapshot {
+    /// Only project and project-local declarations belong to this history.
+    /// In particular, never pull a user's global permissions into every project.
+    pub fn with_permissions(mut self, report: &SettingsReport) -> Self {
+        let mut rules = BTreeSet::new();
+        let mut incomplete = false;
+        for source in report.sources.iter().filter(|s| s.layer != Layer::User) {
+            incomplete |= !matches!(source.status, Status::Parsed | Status::Missing);
+            rules.extend(source.rules.iter().cloned());
+        }
+        self.permissions = Some(PermissionSnapshot { rules, incomplete });
+        self
+    }
+
     pub fn incomplete(&self) -> bool {
-        self.truncated || !self.gaps.is_empty()
+        self.truncated
+            || !self.gaps.is_empty()
+            || self.permissions.as_ref().is_some_and(|p| p.incomplete)
     }
 }
 

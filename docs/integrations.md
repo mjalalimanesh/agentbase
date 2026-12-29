@@ -2,13 +2,13 @@
 
 These results describe the local adapters in SkillHub Local 0.2.21, tested on Ubuntu 26.04 x86_64 with Node 22.24.0. No installed agent binaries, live servers or real user files were used. Runtime versions, actual loading, execution, installation and session status are **unknown for every row**. Windows and macOS behavior remains unverified.
 
-[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage.
+[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) refers to the optional Rust file comparison checked by [test-settings.mjs](../scripts/test-settings.mjs).
 
 <!-- fixture-matrix -->
 
 | Integration | Project skill roots | Read | Write | Live MCP | Activity | Trace | Security |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP | Copy | Ask | — | — | — |
+| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings | Copy | Ask | — | — | — |
 | Codex | `.agents/skills` | Skills, memory, plugins, MCP | Copy | Ask | — | — | — |
 | OpenCode | `.agents/skills` | Skills, plugins, MCP | Copy | Ask | — | — | — |
 | Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |

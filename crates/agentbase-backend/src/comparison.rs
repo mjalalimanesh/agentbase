@@ -2,6 +2,7 @@
 use crate::history::{RecordedResource, Snapshot};
 use crate::model::{ContentId, ResourceId, RevisionId};
 use crate::registry::Runtime;
+use crate::settings::{Policy, Rule};
 use crate::storage::StoreError;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,6 +14,32 @@ pub struct Comparison {
     pub after_at: u64,
     pub incomplete: bool,
     pub changes: Vec<Change>,
+    pub permission_changes: Option<Vec<PermissionChange>>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PermissionChange {
+    pub rule: Rule,
+    pub added: bool,
+    pub review_expansion: bool,
+}
+
+fn compare_permissions(before: &Snapshot, after: &Snapshot) -> Option<Vec<PermissionChange>> {
+    let old = &before.permissions.as_ref()?.rules;
+    let new = &after.permissions.as_ref()?.rules;
+    Some(
+        old.symmetric_difference(new)
+            .map(|rule| {
+                let added = new.contains(rule);
+                PermissionChange {
+                    added,
+                    rule: rule.clone(),
+                    review_expansion: (rule.policy == Policy::Allow) == added,
+                }
+            })
+            .collect(),
+    )
 }
 
 #[derive(Debug, Serialize)]
@@ -130,5 +157,6 @@ pub fn compare(before: &Snapshot, after: &Snapshot) -> Result<Comparison, StoreE
         after_at: after.observed_at,
         incomplete: before.incomplete() || after.incomplete(),
         changes,
+        permission_changes: compare_permissions(before, after),
     })
 }

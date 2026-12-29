@@ -43,6 +43,7 @@ export interface Snapshot {
 }
 
 export interface Comparison {
+  permissionChanges: { rule: Rule; added: boolean; reviewExpansion: boolean }[] | null;
   beforeAt: number;
   afterAt: number;
   incomplete: boolean;
@@ -54,4 +55,36 @@ export interface Comparison {
     newConsumers: string[];
     scriptsAdded: boolean;
   }[];
+}
+
+export type Layer = "user" | "project" | "local";
+export type SettingKey = "disableAllHooks" | "showTurnDuration" | "spinnerTipsEnabled";
+export interface Rule {
+  id: string;
+  layer: Layer;
+  policy: "allow" | "ask" | "deny";
+  tool: "shell" | "read" | "edit" | "network" | "mcp" | "other";
+  broad: boolean;
+}
+
+export interface SettingsReport {
+  observedAt: number;
+  editable: boolean;
+  sources: Array<{
+    layer: Layer;
+    path: string;
+    status: "missing" | "invalid" | "ambiguous" | "unreadable" | "parsed";
+    revision: string | null;
+    values: Partial<Record<SettingKey, boolean>>;
+    rules: Rule[];
+    extendedSyntax: boolean;
+    unknownKeys: number;
+  }>;
+  resolutions: Array<{
+    key: SettingKey;
+    winner: Layer | null;
+    value: boolean | null;
+    conflict: boolean;
+    incomplete: boolean;
+  }>;
 }

@@ -1,5 +1,5 @@
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
-import type { Comparison, Inventory, InventoryResult, Snapshot } from "@/lib/agentbase";
+import type { Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
 
@@ -54,6 +54,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   projectInventory: (project: string) =>
     request<InventoryResult>(projectEndpoint(project, "inventory")),
+  projectSettings: (project: string) =>
+    request<SettingsReport>(projectEndpoint(project, "settings")),
   projectHistory: (project: string) =>
     request<Snapshot[]>(projectEndpoint(project, "history")),
   captureSnapshot: (project: string) =>

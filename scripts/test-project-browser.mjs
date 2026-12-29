@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { bundle, isolatedHome, seedSkills } from './lib/fixtures.mjs';
+import { bundle, isolatedHome, put, seedSkills } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 
@@ -60,6 +60,22 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await width();
       await screenshot('sources-mobile');
+      await btn('Settings').click();
+      await show('No readable permission rules found.');
+      const sharedSettings = join(fixture.project, '.claude/settings.json');
+      const localSettings = join(fixture.project, '.claude/settings.local.json');
+      await put(join(fixture.home, '.claude/settings.json'), { showTurnDuration: false, permissions: { deny: ['Bash'] } });
+      await put(sharedSettings, { showTurnDuration: true, permissions: { allow: ['Bash'] } });
+      await put(localSettings, '{broken');
+      await btn('Re-scan').click();
+      await show('Invalid or unsupported syntax');
+      await show('Winning value unknown');
+      await put(localSettings, { showTurnDuration: false });
+      await btn('Re-scan').click();
+      await show(/Project local · false/);
+      await show(/User deny takes priority/);
+      await width();
+      await screenshot('settings-mobile');
       await btn('History').click();
 
       if (process.platform !== 'win32') {
@@ -69,8 +85,11 @@ try {
         await btn('Compare').click();
         await show('No changes observed.');
         await bundle(join(fixture.project, '.pi/skills/example'), 'Changed outside the app');
+        await put(localSettings, { showTurnDuration: false, permissions: { allow: ['Read(/fixture-private)'] } });
         await btn('Compare').click();
         await show('Content changed');
+        await show('Review possible permission expansion');
+        assert.ok(!(await main.innerText()).includes('fixture-private'));
         await show(/Affected agents · codex, opencode, pi/);
         await width();
         await screenshot('history-mobile');

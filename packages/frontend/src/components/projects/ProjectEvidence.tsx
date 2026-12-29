@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { ChevronRight, FileCode2, History, Layers, ListTree, TriangleAlert } from "lucide-react";
+import { ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Inventory, ProjectSkill } from "@/lib/agentbase";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
 
 const gapMessages: Record<string, string> = {
@@ -147,6 +148,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
   const items = [
     { id: "overview", label: "Overview", icon: Layers },
     { id: "sources", label: "Skill sources", icon: ListTree },
+    { id: "settings", label: "Settings", icon: SlidersHorizontal },
     { id: "history", label: "History", icon: History },
   ];
   const selected = items.find(item => item.id === view)?.id ?? "overview";
@@ -168,6 +170,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
       </div>
       {selected === "overview" && <><ScanGaps scan={scan} />{children}</>}
       {selected === "sources" && <Sources scan={scan} />}
+      {selected === "settings" && <ProjectSettings id={id} />}
       {selected === "history" && (result.historySupported
         ? <ProjectHistory id={id} scan={scan} />
         : <p className="text-sm text-ink-muted">Private history is unavailable on this platform.</p>)}

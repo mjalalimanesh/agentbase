@@ -40,8 +40,8 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
   - [HTTP tests](../scripts/test-agentbase.mjs) and [production project workflow](../scripts/test-project-browser.mjs) passed with disabled, unavailable and working workers on Linux.
 - [x] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.
   - [Skill history](../crates/agentbase-backend/src/history.rs) contains only private metadata. [Storage tests](../crates/agentbase-backend/tests/history.rs) check omission before storage, purge, retention and restart. No recovery bytes enter SQLite.
-- [ ] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.
-  - Skill changes, possible moves and affected consumers pass [snapshot comparisons](../crates/agentbase-backend/tests/history.rs) and the project workflow. Permission rule expansion is still open.
+- [x] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.
+  - Skill changes, possible moves and affected consumers pass [snapshot comparisons](../crates/agentbase-backend/tests/history.rs) and the project workflow. The [project browser test](../scripts/test-project-browser.mjs) verifies review of possible Claude Code permission expansions. [Limits](settings.md) include patterns with different text and unobserved managed settings.
 - [ ] **1.08** Implement one reversible edit. Require trusted paths, diff preview, concurrent-change detection, protected backup and safe replacement. Test interrupted writes, symlink changes, rollback and edits made after backup.
 
 ### Early runtime experiment for Phase 3
@@ -60,6 +60,7 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
 ### 1.2 Unified settings
 
 - [ ] **1.21** Map global, project and local sources per integration. Test precedence, overrides, unsupported values and conflicts. Explain each winning value or mark it unknown.
+  - [Claude Code settings](settings.md) cover three file layers, three booleans and permission lists. Other settings and integrations remain open.
 - [ ] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
 - [ ] **1.23** Migrate the remaining legacy resource families one at a time. Compare fixtures and UI flows, switch ownership of writes once, and retain a tested fallback until parity is demonstrated.
 

@@ -42,6 +42,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | Method and suffix | Action |
 | --- | --- |
 | GET /inventory | Read current sources. With no worker configured returns enabled false. No database is opened. |
+| GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | GET /history | Initialize or open private history, prune expired rows and return summaries. |
 | POST /history | With capture true, rescan and save a redacted snapshot. |
 | POST /history/compare | Compare from a saved ID to a second ID or, when omitted, a fresh observation. This saves no snapshot. |
@@ -55,5 +56,5 @@ The [storage tests](../crates/agentbase-backend/tests/history.rs) verified count
 
 - Use bundled SQLite under `~/.skillhub/agentbase/<workspace-key>/history.sqlite3`. New state directories are private (0700) and the database uses 0600. On Linux, the owner must control each application directory and the parent .skillhub must not be writable by group or others. If history is unavailable, inspect ownership and permissions before choosing whether to restrict an existing directory. AgentBase leaves existing permissions alone. Writes are disabled on non-Unix platforms.
 - The [schema](../crates/agentbase-backend/src/schema/001.sql) uses PRAGMA user_version. Apply migrations inside an immediate transaction, reject newer versions and retain rollback through the prior Fastify workflows. Older builds must never silently recreate or downgrade unsupported stores.
-- The [snapshot projection](../crates/agentbase-backend/src/history.rs) retains revision and source IDs, consumer IDs, path fingerprints, layout flags, observed time and gap reasons. Names, file contents and free-form diagnostics stay out of history. Treat the identifiers as private metadata. Store at most 50 snapshots per workspace for 30 days, pruned on save, list and load. There is no background cleanup. Deleting database rows cannot remove copies in external backups.
+- The [snapshot projection](../crates/agentbase-backend/src/history.rs) retains revision and source IDs, consumer IDs, path fingerprints, layout flags, observed time, Claude Code project permission fingerprints and gap reasons. Names, file contents and free-form diagnostics stay out of history. Treat the identifiers as private metadata. Store at most 50 snapshots per workspace for 30 days, pruned on save, list and load. There is no background cleanup. Deleting database rows cannot remove copies in external backups.
 - [Comparison](../crates/agentbase-backend/src/comparison.rs) reports changes in content, consumers and directory flags. A unique equal-content pair at different paths is a possible move. Missing records may reflect loss of coverage. Snapshot IDs identify observations, without implying which actor changed a file or whether a runtime used it.

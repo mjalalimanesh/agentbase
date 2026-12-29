@@ -218,3 +218,55 @@ fn purging_a_reviewed_list_preserves_concurrent_captures() {
     assert_eq!(store.purge_history(reviewed.id).unwrap(), 1);
     assert_eq!(store.list(snapshot.observed_at).unwrap(), [later]);
 }
+
+#[test]
+fn review_new_allow_and_removed_denial_without_exposing_rule_text() {
+    use agentbase_backend::{
+        comparison::compare,
+        settings::{Policy, inspect},
+    };
+    let home = tempdir().unwrap();
+    let snapshot = fixture(home.path());
+    let project = Project::open(home.path(), &home.path().join("sensitive-project-name")).unwrap();
+    let file = project.root.join(".claude/settings.local.json");
+    fs::create_dir(file.parent().unwrap()).unwrap();
+    let observe = || {
+        snapshot
+            .clone()
+            .with_permissions(&inspect(&project, home.path()).unwrap())
+    };
+    fs::write(
+        &file,
+        r#"{"permissions":{"deny":["Read(private-canary)"]}}"#,
+    )
+    .unwrap();
+    let before = observe();
+    fs::write(
+        &file,
+        r#"{"permissions":{"allow":["Bash(private-canary)"],"ask":["Edit"]}}"#,
+    )
+    .unwrap();
+    let after = observe();
+    let diff = compare(&before, &after).unwrap();
+    assert!(
+        !serde_json::to_string(&diff)
+            .unwrap()
+            .contains("private-canary")
+    );
+    let changes = diff.permission_changes.unwrap();
+    assert_eq!(changes.len(), 3);
+    assert_eq!(changes.iter().filter(|c| c.review_expansion).count(), 2);
+    assert!(
+        changes
+            .iter()
+            .any(|c| !c.added && c.rule.policy == Policy::Deny && c.review_expansion)
+    );
+    assert!(
+        compare(&snapshot, &before)
+            .unwrap()
+            .permission_changes
+            .is_none()
+    );
+    fs::write(&file, "{").unwrap();
+    assert!(compare(&after, &observe()).unwrap().incomplete);
+}

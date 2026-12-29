@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
+import { layerName } from "@/components/projects/ProjectSettings";
 import { api } from "@/lib/api";
 import type { Comparison, Inventory, ResourceRef, Snapshot } from "@/lib/agentbase";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +33,17 @@ function Differences({ comparison, scan }: { comparison: Comparison; scan: Inven
       {comparison.incomplete && (
         <p className="border-l-2 border-warning pl-3 text-sm text-ink-muted">Coverage is incomplete. A missing file may have been skipped during a scan.</p>
       )}
-      {!comparison.changes.length && <p className="text-sm text-ink-muted">No changes observed.</p>}
+      {!comparison.permissionChanges && <p className="text-xs text-ink-muted">Permission comparison unavailable for this snapshot.</p>}
+      {comparison.permissionChanges?.map(({ rule, added, reviewExpansion }) => (
+        <Card key={rule.id + rule.layer + rule.policy} className="space-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{added ? "Added" : "Removed"} {rule.policy} rule · {rule.tool}</span>
+            {reviewExpansion && <Badge variant="warning">Review possible permission expansion</Badge>}
+          </div>
+          <p className="text-xs text-ink-muted">Claude Code · {layerName[rule.layer]} · Rule #{rule.id.slice(0, 10)}</p>
+        </Card>
+      ))}
+      {!comparison.changes.length && !comparison.permissionChanges?.length && <p className="text-sm text-ink-muted">No changes observed.</p>}
       {comparison.changes.map((c, index) => (
         <Card key={index} className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -112,14 +123,14 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Skill history</h2>
+        <h2 className="font-semibold">Project history</h2>
         <Button variant="secondary" size="sm" disabled={busy || history.isError}
           onClick={() => { erase.reset(); capture.mutate(); }}>
           <Camera size={15} />{capture.isPending ? "Saving…" : "Save snapshot"}
         </Button>
       </div>
       <p className="max-w-3xl text-sm text-ink-muted">
-        Save project skill revisions, agent matches and scan gaps locally. File names and contents stay out of history.
+        Save project skill revisions, agent matches, Claude Code project permission fingerprints and scan gaps locally. File names and contents stay out of history.
         Only current paths can be shown. Up to 50 snapshots are kept for 30 days, with cleanup when history is used.
       </p>
       {history.isLoading && <p role="status" className="text-sm text-ink-muted">Loading history…</p>}
@@ -142,7 +153,7 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
         </>
       )}
       <ConfirmDialog open={through !== null} onOpenChange={open => { if (!open && !erase.isPending) setThrough(null); }}
-        title="Delete saved skill history?" description={`Delete this project’s snapshots through #${through}. This cannot be undone. Project files remain unchanged.`}
+        title="Delete saved project history?" description={`Delete this project’s snapshots through #${through}. This cannot be undone. Project files remain unchanged.`}
         confirmLabel="Delete snapshots" loading={erase.isPending}
         onConfirm={() => { if (through !== null) erase.mutate(through); }} />
     </section>
