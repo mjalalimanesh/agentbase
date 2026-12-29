@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-export const layerName = { user: "User", project: "Shared project", local: "Project local" };
+import { layerName } from "@/lib/agentbase";
+import { EditSetting, Recovery } from "@/components/projects/SettingEditor";
 const status = {
   invalid: "Invalid or unsupported syntax",
   ambiguous: "Duplicate keys",
@@ -100,6 +101,7 @@ export function ProjectSettings({ id }: { id: string }) {
               <code className="text-xs text-ink-muted">{r.key}</code>
               {r.conflict && <Badge variant="warning">Conflicting values</Badge>}
               {r.incomplete && <Badge variant="warning">Incomplete</Badge>}
+              {query.data?.editable && <EditSetting id={id} setting={r.key} sources={sources} />}
             </div>
             <div className="flex flex-wrap gap-2 text-sm">
               {layers.map(layer => {
@@ -118,6 +120,9 @@ export function ProjectSettings({ id }: { id: string }) {
         ))}
       </Card>
       <Rules rules={sources.flatMap(s => s.rules)} />
+      {query.data.editable
+        ? <Recovery id={id} sources={sources} />
+        : <p className="text-sm text-ink-muted">File editing is available on Linux.</p>}
     </div>
   );
 }

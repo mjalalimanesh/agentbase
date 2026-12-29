@@ -1,3 +1,4 @@
+import { writeDocument } from "./resource-ownership.js";
 import { readFile, writeFile, readdir, mkdir, rm, access, stat } from "node:fs/promises";
 import { join, resolve, normalize, extname } from "node:path";
 import { homedir } from "node:os";
@@ -242,7 +243,7 @@ export async function applyTemplate(
   }
 
   for (const file of targets) {
-    await writeFile(file, template.content, "utf-8");
+    await writeDocument(file, template.content);
   }
   return { written: targets };
 }

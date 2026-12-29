@@ -44,7 +44,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
   - [Skill history](../crates/agentbase-backend/src/history.rs) contains only private metadata. [Storage tests](../crates/agentbase-backend/tests/history.rs) check omission before storage, purge, retention and restart. No recovery bytes enter SQLite.
 - [x] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.
   - Skill changes, possible moves and affected consumers pass [snapshot comparisons](../crates/agentbase-backend/tests/history.rs) and the project workflow. The [project browser test](../scripts/test-project-browser.mjs) verifies review of possible Claude Code permission expansions. [Limits](settings.md) include patterns with different text and unobserved managed settings.
-- [ ] **1.08** Implement one reversible edit. Require trusted paths, diff preview, concurrent-change detection, protected backup and safe replacement. Test interrupted writes, symlink changes, rollback and edits made after backup.
+- [x] **1.08** Implement one reversible edit. Require trusted paths, diff preview, concurrent-change detection, protected backup and safe replacement. Test interrupted writes, symlink changes, rollback and edits made after backup.
+  - [Linux settings writer](settings.md#edit-and-restore-on-linux) passed interrupted staging, parent and file swaps, concurrent modification, retention and exact rollback tests. [Browser checks](../scripts/test-project-browser.mjs) verified the complete review and recovery flow.
 
 ### Early runtime experiment for Phase 3
 
@@ -63,7 +64,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 - [ ] **1.21** Map global, project and local sources per integration. Test precedence, overrides, unsupported values and conflicts. Explain each winning value or mark it unknown.
   - [Claude Code settings](settings.md) cover three file layers, three booleans and permission lists. Other settings and integrations remain open.
-- [ ] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
+- [x] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
+  - Three [Claude Code settings](settings.md) in existing project JSON and JSON with comments. [Edit tests](../crates/agentbase-backend/tests/edits.rs) verify preserved bytes, rejection of ambiguous values and safe restore on Linux. Other formats remain read-only.
 - [ ] **1.23** Cover the remaining AgentBase resource families with tested discovery, source attribution and clear support boundaries. Give each editable resource a single writer and a tested recovery path.
 
 ### 1.3 Configuration health and recovery

@@ -88,3 +88,34 @@ export interface SettingsReport {
     incomplete: boolean;
   }>;
 }
+
+export const layerName = { user: "User", project: "Shared project", local: "Project local" };
+export type EditableLayer = Exclude<Layer, "user">;
+export type ProjectEdit =
+  | { operation: "set"; layer: EditableLayer; key: SettingKey; value: boolean }
+  | { operation: "restore"; layer: EditableLayer; backup: string };
+
+export interface EditDelta {
+  kind: "setting";
+  key: SettingKey;
+  before: boolean | null;
+  after: boolean | null;
+}
+
+interface RevisionChange {
+  layer: EditableLayer;
+  before: string;
+  after: string;
+  delta: EditDelta;
+}
+
+export interface EditPreview extends RevisionChange {
+  path: string;
+  token: string;
+  restore: boolean;
+}
+
+export interface RecoveryCopy extends RevisionChange {
+  id: string;
+  createdAt: number;
+}

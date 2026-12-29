@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
-import { layerName } from "@/components/projects/ProjectSettings";
+import { layerName } from "@/lib/agentbase";
 import { api } from "@/lib/api";
 import type { Comparison, Inventory, ResourceRef, Snapshot } from "@/lib/agentbase";
 import { Badge } from "@/components/ui/badge";

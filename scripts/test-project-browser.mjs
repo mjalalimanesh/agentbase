@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { bundle, isolatedHome, put, seedSkills } from './lib/fixtures.mjs';
@@ -76,6 +77,39 @@ try {
       await show(/User deny takes priority/);
       await width();
       await screenshot('settings-mobile');
+      if (process.platform === 'linux') {
+        const dialog = page.getByRole('dialog');
+        const act = name => dialog.getByRole('button', { name, exact: true }).click();
+        await btn('Edit showTurnDuration').click();
+        await act('Preview change');
+        await dialog.getByText('false → true').waitFor();
+        await width();
+        await screenshot('preview-mobile');
+        const outside = '{"showTurnDuration":false,"another":25}';
+        await put(localSettings, outside);
+        await act('Apply change');
+        await dialog.getByText(/Review a fresh preview/).waitFor();
+        assert.equal(await readFile(localSettings, 'utf8'), outside);
+        await act('Refresh preview');
+        await act('Apply change');
+        await show(/Project local · true/);
+        assert.equal(await readFile(localSettings, 'utf8'), outside.replace('false', 'true'));
+        await btn('Preview restore').click();
+        await act('Cancel');
+        await btn('Preview restore').click();
+        await act('Restore file');
+        await show(/Project local · false/);
+        assert.equal(await readFile(localSettings, 'utf8'), outside);
+        await show(/Restore blocked/);
+        await width();
+        await btn('Delete copy').first().click();
+        await act('Delete permanently');
+        await dialog.waitFor({ state: 'detached' });
+        await btn('Delete copy').first().waitFor();
+        await btn('Delete copy').nth(1).waitFor({ state: 'detached' });
+        assert.equal(await btn('Delete copy').count(), 1);
+        await width();
+      }
       await btn('History').click();
 
       if (process.platform !== 'win32') {

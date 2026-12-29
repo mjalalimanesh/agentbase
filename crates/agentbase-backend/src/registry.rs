@@ -43,6 +43,8 @@ pub enum Family {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize)]
 pub enum Write {
     Copy,
+    #[serde(rename = "Settings (Linux)")]
+    Settings,
 }
 
 #[derive(Debug, Serialize)]
@@ -73,7 +75,10 @@ const fn integration(
         name,
         project_roots,
         read,
-        write: &[Write::Copy],
+        write: match id {
+            Runtime::ClaudeCode => &[Write::Copy, Write::Settings],
+            _ => &[Write::Copy],
+        },
         live_mcp,
         activity: false,
         trace: false,

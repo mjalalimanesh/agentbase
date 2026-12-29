@@ -1,4 +1,5 @@
-import { readFile, stat, access, readdir, writeFile } from "node:fs/promises";
+import { readDocument, writeDocument } from "./resource-ownership.js";
+import { readFile, stat, access, readdir } from "node:fs/promises";
 import { join, resolve, normalize, relative } from "node:path";
 import { expandHome } from "./scanner.js";
 import { discoverProjects } from "./projects.js";
@@ -473,7 +474,7 @@ export async function readInstructionContent(filePath: string): Promise<string> 
   if (!validatePath(filePath, allowedRoots)) {
     throw new Error("Path outside allowed roots");
   }
-  return readFile(filePath, "utf-8");
+  return readDocument(filePath);
 }
 
 export async function writeInstructionContent(filePath: string, content: string): Promise<void> {
@@ -481,5 +482,5 @@ export async function writeInstructionContent(filePath: string, content: string)
   if (!validatePath(filePath, allowedRoots)) {
     throw new Error("Path outside allowed roots");
   }
-  await writeFile(filePath, content, "utf-8");
+  await writeDocument(filePath, content);
 }

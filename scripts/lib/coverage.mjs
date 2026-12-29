@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 
-// Render from verified fixture results. The write tests cover copies only.
+// Render from verified fixture results. Settings writes use the Linux edit suite.
 export async function checkCoverage(rows) {
   const file = new URL('../../docs/integrations.md', import.meta.url);
   const original = await readFile(file, 'utf8');

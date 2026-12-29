@@ -11,6 +11,11 @@ use agentbase_backend::{
     settings,
     storage::{Store, StoreError},
 };
+#[cfg(target_os = "linux")]
+use agentbase_backend::{
+    edits::{self, Edit, EditError},
+    model::RevisionId,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::{self, Read};
@@ -36,14 +41,37 @@ enum Request {
 enum Operation {
     Inventory {},
     Settings {},
+    #[cfg(target_os = "linux")]
+    PreviewEdit {
+        edit: Edit,
+    },
+    #[cfg(target_os = "linux")]
+    ApplyEdit {
+        edit: Edit,
+        token: RevisionId,
+    },
+    #[cfg(target_os = "linux")]
+    Backups {},
+    #[cfg(target_os = "linux")]
+    DeleteBackup {
+        id: String,
+    },
     History {},
     Capture {},
-    Compare { from: i64, to: Option<i64> },
-    Purge { through: i64 },
+    Compare {
+        from: i64,
+        to: Option<i64>,
+    },
+    Purge {
+        through: i64,
+    },
 }
 
 #[derive(Debug, Error)]
 enum Error {
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
+    Edit(#[from] EditError),
     #[error(transparent)]
     Local(#[from] LocalError),
     #[error(transparent)]
@@ -55,6 +83,12 @@ enum Error {
 impl Error {
     fn response(&self) -> Value {
         let code = match self {
+            #[cfg(target_os = "linux")]
+            Error::Edit(EditError::UnsafePath) => 403,
+            #[cfg(target_os = "linux")]
+            Error::Edit(EditError::Conflict | EditError::NoChange) => 409,
+            #[cfg(target_os = "linux")]
+            Error::Edit(EditError::Unsupported) => 422,
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
@@ -85,8 +119,22 @@ fn handle(request: Request) -> Result<Value, Error> {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .ok_or(StoreError::UnsafePath)?;
-    if matches!(op, Operation::Settings {}) {
-        return Ok(json!(settings::inspect(&root, &home)?));
+    match op {
+        Operation::Settings {} => return Ok(json!(settings::inspect(&root, &home)?)),
+        #[cfg(target_os = "linux")]
+        Operation::PreviewEdit { edit } => return Ok(json!(edits::preview(&home, &root, &edit)?)),
+        #[cfg(target_os = "linux")]
+        Operation::ApplyEdit { edit, token } => {
+            return Ok(json!(edits::apply(&home, &root, &edit, &token)?));
+        }
+        #[cfg(target_os = "linux")]
+        Operation::Backups {} => return Ok(json!(edits::list(&home, &root)?)),
+        #[cfg(target_os = "linux")]
+        Operation::DeleteBackup { id } => {
+            edits::delete(&home, &root, &id)?;
+            return Ok(json!({ "deleted": true }));
+        }
+        _ => {}
     }
     let mut store = Store::open(&home, &root.workspace)?;
     let now = now_ms()?;

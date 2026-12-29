@@ -2,12 +2,16 @@
 #![forbid(unsafe_code)]
 
 pub mod comparison;
+#[cfg(target_os = "linux")]
+pub mod edits;
 pub mod history;
 pub mod inventory;
 mod json_file;
 pub mod local;
 pub mod model;
 pub mod registry;
+#[cfg(target_os = "linux")]
+mod replacement;
 pub mod settings;
 pub mod storage;
 

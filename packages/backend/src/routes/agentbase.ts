@@ -38,6 +38,25 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     return run(req, reply, { type: "inventory" });
   });
   app.get(path + "/settings", async (req: ProjectRequest, reply) => run(req, reply, { type: "settings" }));
+  app.post(path + "/settings/preview", async (req: ProjectRequest, reply) => {
+    const { edit } = (req.body ?? {}) as { edit?: unknown };
+    return run(req, reply, { type: "previewEdit", edit });
+  });
+  app.post(path + "/settings/apply", async (req: ProjectRequest, reply) => {
+    const { edit, token, confirm } = (req.body ?? {}) as { edit?: unknown; token?: unknown; confirm?: unknown };
+    if (confirm !== true || typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+      return reply.code(400).send({ error: "Confirm a reviewed change" });
+    }
+    return run(req, reply, { type: "applyEdit", edit, token });
+  });
+  app.get(path + "/settings/backups", async (req: ProjectRequest, reply) => run(req, reply, { type: "backups" }));
+  app.delete(path + "/settings/backups", async (req: ProjectRequest, reply) => {
+    const { id, confirm } = (req.body ?? {}) as { id?: unknown; confirm?: unknown };
+    if (confirm !== true || typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id)) {
+      return reply.code(400).send({ error: "Confirm the recovery copy to delete" });
+    }
+    return run(req, reply, { type: "deleteBackup", id });
+  });
   app.get(path + "/history", async (req: ProjectRequest, reply) => run(req, reply, { type: "history" }));
   app.post(path + "/history", async (req: ProjectRequest, reply) => {
     if ((req.body as { capture?: unknown })?.capture !== true) {

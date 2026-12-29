@@ -1,5 +1,5 @@
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
-import type { Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
+import type { EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
 
@@ -56,6 +56,20 @@ export const api = {
     request<InventoryResult>(projectEndpoint(project, "inventory")),
   projectSettings: (project: string) =>
     request<SettingsReport>(projectEndpoint(project, "settings")),
+  previewEdit: (project: string, edit: ProjectEdit) =>
+    request<EditPreview>(projectEndpoint(project, "settings/preview"), {
+      method: "POST", body: JSON.stringify({ edit }),
+    }),
+  applyEdit: (project: string, edit: ProjectEdit, token: string) =>
+    request<RecoveryCopy>(projectEndpoint(project, "settings/apply"), {
+      method: "POST", body: JSON.stringify({ edit, token, confirm: true }),
+    }),
+  backups: (project: string) =>
+    request<RecoveryCopy[]>(projectEndpoint(project, "settings/backups")),
+  deleteBackup: (project: string, id: string) =>
+    request<{ deleted: true }>(projectEndpoint(project, "settings/backups"), {
+      method: "DELETE", body: JSON.stringify({ id, confirm: true }),
+    }),
   projectHistory: (project: string) =>
     request<Snapshot[]>(projectEndpoint(project, "history")),
   captureSnapshot: (project: string) =>

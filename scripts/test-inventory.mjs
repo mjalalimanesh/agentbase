@@ -91,7 +91,7 @@ await isolatedHome(async fixture => {
       ids(mcp).includes(id) && 'MCP',
       id === 'claude-code' && 'Settings',
     ].filter(Boolean),
-    write: ['Copy'], liveMcp: ids(mcp).includes(id),
+    write: id === 'claude-code' ? ['Copy', 'Settings (Linux)'] : ['Copy'], liveMcp: ids(mcp).includes(id),
     activity: false, trace: false, security: false,
   }));
   if (process.argv.includes('--rust')) {

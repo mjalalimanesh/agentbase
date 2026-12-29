@@ -1,3 +1,4 @@
+import { readDocument, writeDocument } from "./resource-ownership.js";
 import { readdir, stat, readFile, access, realpath } from "node:fs/promises";
 import { join, relative, resolve, dirname } from "node:path";
 import { platform } from "node:os";
@@ -468,12 +469,11 @@ export async function listSkillFiles(skillPath: string): Promise<SkillFileInfo[]
 }
 
 export async function readSkillFile(filePath: string): Promise<string> {
-  return readFile(filePath, "utf-8");
+  return readDocument(filePath);
 }
 
 export async function writeSkillFile(filePath: string, content: string): Promise<void> {
-  const { writeFile } = await import("node:fs/promises");
-  await writeFile(filePath, content, "utf-8");
+  await writeDocument(filePath, content);
 }
 
 function isUnderBase(p: string, bases: string[]): boolean {
