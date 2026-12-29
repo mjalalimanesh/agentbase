@@ -46,6 +46,7 @@ enum Request {
 enum Operation {
     Inventory {},
     Settings {},
+    Hooks {},
     #[cfg(target_os = "linux")]
     PreviewEdit {
         edit: Edit,
@@ -100,7 +101,7 @@ impl Error {
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::Conflict | EditError::NoChange) => 409,
             #[cfg(target_os = "linux")]
-            Error::Edit(EditError::Unsupported) => 422,
+            Error::Edit(EditError::Unsupported | EditError::Script) => 422,
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
@@ -146,6 +147,7 @@ fn handle(request: Request) -> Result<Value, Error> {
         .map(PathBuf::from)
         .ok_or(StoreError::UnsafePath)?;
     match op {
+        Operation::Hooks {} => return Ok(json!(agentbase_backend::hooks::inspect(&root, &home)?)),
         Operation::Settings {} => return Ok(json!(settings::inspect(&root, &home)?)),
         #[cfg(target_os = "linux")]
         Operation::PreviewEdit { edit } => return Ok(json!(edits::preview(&home, &root, &edit)?)),

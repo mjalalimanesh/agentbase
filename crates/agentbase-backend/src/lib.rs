@@ -6,6 +6,7 @@ pub mod comparison;
 #[cfg(target_os = "linux")]
 pub mod edits;
 pub mod history;
+pub mod hooks;
 pub mod inventory;
 mod json_file;
 pub mod local;

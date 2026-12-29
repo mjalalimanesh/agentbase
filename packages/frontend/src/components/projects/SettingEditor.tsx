@@ -17,6 +17,19 @@ const valueText = (v: boolean | null | undefined) => v == null ? "Unset" : Strin
 export const fieldStyle = "mt-1.5 block w-full rounded-lg bg-base border border-line px-3 py-2 text-sm text-ink";
 
 function Change({ delta }: { delta: EditDelta }) {
+  if (delta.kind === "hook") return (
+    <div className="space-y-2 text-xs">
+      <p className="font-medium text-sm">{delta.trigger} · {delta.matcher}</p>
+      {(["before", "after"] as const).map(side => {
+        const script = delta[side];
+        return <div key={side}>
+          <span className="capitalize text-ink-muted">{side}</span>
+          {script ? <code className="block [overflow-wrap:anywhere]">{script.interpreter} · {script.path} · {script.base} · {script.revision?.slice(0, 10) ?? script.status}</code>
+            : <span> · No handler</span>}
+        </div>;
+      })}
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <code className="text-xs">{delta.key}</code>
@@ -31,6 +44,7 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const restoring = edit.operation === "restore";
+  const immediate = restoring || (edit.operation === "hook" && edit.change.action === "remove");
   const preview = useMutation({ mutationFn: (draft: ProjectEdit) => api.previewEdit(id, draft), gcTime: 0 });
   const apply = useMutation({
     mutationFn: ({ draft, token }: { draft: ProjectEdit; token: string }) => api.applyEdit(id, draft, token),
@@ -51,7 +65,7 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
         apply.reset();
         preview.reset();
         setOpen(true);
-        if (restoring) preview.mutate(edit);
+        if (immediate) preview.mutate(edit);
       }}>{label}</Button>
       <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto space-y-4 bg-surface border border-line">
@@ -69,12 +83,15 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
                 <p className="text-xs text-ink-muted">Revision {plan.before.slice(0, 10)} → {plan.after.slice(0, 10)}</p>
               </Card>
               {plan.layer === "project" && <p>Shared settings may affect teammates. A project local override may still take priority.</p>}
-              {plan.delta.key === "disableAllHooks" && <p className="border-l-2 border-warning pl-3">
+              {plan.delta.kind === "hook" && plan.delta.after && <p className="border-l-2 border-warning pl-3">
+                This command may run automatically in Claude Code. Review the referenced script before saving. The session’s starting directory can differ from this project.
+              </p>}
+              {plan.delta.kind === "setting" && plan.delta.key === "disableAllHooks" && <p className="border-l-2 border-warning pl-3">
                 This may {plan.delta.after ? "disable" : "re-enable"} commands, status lines and file suggestions in Claude Code. Managed policy may still apply.
               </p>}
               <p className="text-ink-muted">AgentBase saves a private copy of the entire file before replacing it. The file may contain secrets.</p>
             </div>
-          ) : !restoring && children}
+          ) : !immediate && children}
           {preview.isPending && <p role="status" className="text-sm">Checking the file…</p>}
           {(apply.error || preview.error) && <p className="text-sm text-danger" role="alert">{(apply.error || preview.error)?.message}</p>}
           <div className="flex flex-wrap justify-end gap-2">
@@ -84,7 +101,7 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
                   {apply.isPending ? "Saving…" : restoring ? "Restore file" : "Apply change"}
                 </Button>
               : <Button disabled={preview.isPending || disabled} onClick={() => { apply.reset(); preview.mutate(edit); }}>
-                  {apply.isError || restoring ? "Refresh preview" : "Preview change"}
+                  {apply.isError || immediate ? "Refresh preview" : "Preview change"}
                 </Button>}
           </div>
         </DialogContent>

@@ -1,5 +1,6 @@
 //! The only settings writer. Typed requests select fixed scopes, never paths.
 //! Previews expose field-level deltas. Recovery copies remain local and private.
+use crate::hooks::{self, Matcher, Script, Trigger};
 use crate::json_file;
 use crate::local::{Project, now_ms, read_small};
 use crate::model::{ResourceId, RevisionId};
@@ -23,6 +24,10 @@ pub enum EditError {
     UnsafePath,
     #[error("Unsupported or ambiguous settings. No changes applied")]
     Unsupported,
+    #[error(
+        "Choose a readable project script with a matching interpreter. Use a relative path with no links or shell syntax"
+    )]
+    Script,
     #[error("Already configured. No changes needed")]
     NoChange,
     #[error("The file or preview changed. Review a fresh preview")]
@@ -52,14 +57,28 @@ pub(crate) fn random_id() -> Result<String, EditError> {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "operation", deny_unknown_fields)]
 pub enum Edit {
-    Set { layer: Layer, key: Key, value: bool },
-    Restore { layer: Layer, backup: String },
+    Set {
+        layer: Layer,
+        key: Key,
+        value: bool,
+    },
+    Hook {
+        layer: Layer,
+        revision: RevisionId,
+        change: hooks::edit::Mutation,
+    },
+    Restore {
+        layer: Layer,
+        backup: String,
+    },
 }
 
 impl Edit {
     fn layer(&self) -> Layer {
         match self {
-            Edit::Set { layer, .. } | Edit::Restore { layer, .. } => *layer,
+            Edit::Set { layer, .. } | Edit::Hook { layer, .. } | Edit::Restore { layer, .. } => {
+                *layer
+            }
         }
     }
 }
@@ -67,6 +86,12 @@ impl Edit {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Delta {
+    Hook {
+        trigger: Trigger,
+        matcher: Matcher,
+        before: Option<Script>,
+        after: Option<Script>,
+    },
     Setting {
         key: Key,
         before: Option<bool>,
@@ -77,6 +102,17 @@ pub enum Delta {
 impl Delta {
     fn reverse(&self) -> Self {
         match self {
+            Self::Hook {
+                trigger,
+                matcher,
+                before,
+                after,
+            } => Self::Hook {
+                trigger: *trigger,
+                matcher: *matcher,
+                before: after.clone(),
+                after: before.clone(),
+            },
             Self::Setting { key, before, after } => Self::Setting {
                 key: *key,
                 before: *after,
@@ -295,6 +331,21 @@ fn prepare(
         return Err(EditError::Unsupported);
     }
     let (proposed, delta) = match edit {
+        Edit::Hook {
+            revision, change, ..
+        } => {
+            if revision != &before {
+                return Err(EditError::Conflict);
+            }
+            let report = hooks::inspect(project, home).map_err(|_| EditError::Io)?;
+            let entry = report
+                .sources
+                .iter()
+                .find(|s| s.runtime == crate::registry::Runtime::ClaudeCode && s.layer == layer)
+                .filter(|s| s.revision.as_ref() == Some(&before))
+                .ok_or(EditError::Conflict)?;
+            hooks::edit::change(project, target.body(), entry, change)?
+        }
         Edit::Set { key, value, .. } => change_setting(target.body(), *key, *value)?,
         Edit::Restore { backup, .. } => {
             let dir = recovery_dir(home, project, false)?.ok_or(EditError::Backup)?;
@@ -309,9 +360,40 @@ fn prepare(
         return Err(EditError::Unsupported);
     }
     let after = resource.revision(proposed.as_bytes());
+    if let Delta::Hook {
+        after: Some(script),
+        ..
+    } = &delta
+        && hooks::resolve(project, script.interpreter, &script.path, script.base).as_ref()
+            != Some(script)
+    {
+        return Err(EditError::Conflict);
+    }
+    let affected = if matches!(
+        delta,
+        Delta::Setting {
+            key: Key::DisableAllHooks,
+            ..
+        }
+    ) {
+        Some(
+            hooks::inspect(project, home)
+                .map_err(|_| EditError::Io)?
+                .sources,
+        )
+    } else {
+        None
+    };
     // Bind the preview to all inspected layers, the original inode and the proposed bytes.
-    let binding = serde_json::to_vec(&(&before, &after, target.identity(), &report.sources))
-        .map_err(|_| EditError::Io)?;
+    let binding = serde_json::to_vec(&(
+        &before,
+        &after,
+        target.identity(),
+        &report.sources,
+        &delta,
+        affected,
+    ))
+    .map_err(|_| EditError::Io)?;
     let token = resource.revision(&binding);
     Ok(Prepared {
         preview: Preview {

@@ -15,7 +15,7 @@ const MAX_WORKERS = 4;
 let running = 0;
 
 export type ProjectOperation =
-  | { type: "inventory" | "history" | "capture" | "settings" | "backups" }
+  | { type: "inventory" | "history" | "capture" | "settings" | "hooks" | "backups" }
   | { type: "activity" }
   | { type: "activityConsent"; enabled: boolean }
   | { type: "purgeActivity"; through: number }

@@ -110,6 +110,18 @@ try {
         assert.equal(await btn('Delete copy').count(), 1);
         await width();
       }
+      await btn('Hooks').click();
+      await show('No readable hook declarations found.');
+      await put(join(fixture.project, '.codex/hooks.json'), { hooks: {
+        SessionStart: [{ hooks: [{ type: 'command', command: 'sh ./scripts/missing.sh' }] }],
+        UnknownEvent: [{ hooks: [{ type: 'command', command: 'sh ./scripts/setup.sh --secret PRIVATE_ARGUMENT' }] }],
+      } });
+      await btn('Re-scan').click();
+      await show('Missing in project');
+      await show('Unrecognized syntax');
+      assert.ok(!(await main.innerText()).includes('PRIVATE_ARGUMENT'));
+      await width();
+      if (process.platform === 'linux') await exerciseHooks(fixture, page, main, btn, show, screenshot);
       await btn('History').click();
 
       if (process.platform !== 'win32') {
@@ -153,4 +165,41 @@ try {
   console.log('Project inventory, fallback, gaps, external changes and history browser checks passed.');
 } finally {
   await browser.close();
+}
+
+async function exerciseHooks(fixture, page, main, btn, show, screenshot) {
+  const dialog = page.getByRole('dialog');
+  const act = name => dialog.getByRole('button', { name, exact: true }).click();
+  const first = join(fixture.project, 'scripts/check.sh');
+  const second = join(fixture.project, 'scripts/other.sh');
+  await put(first, 'exit 0');
+  await put(second, 'exit 1');
+  await btn('Add hook').first().click();
+  await dialog.getByLabel('Project script').fill('scripts/missing.sh');
+  await act('Preview change');
+  await dialog.getByText(/Choose a readable/).waitFor();
+  await dialog.getByLabel('Project script').fill('scripts/check.sh');
+  await act('Preview change');
+  await dialog.getByText(/may run automatically/).waitFor();
+  await act('Apply change');
+  await show('sh · scripts/check.sh');
+  await screenshot('hooks-mobile');
+  await btn('Change script').click();
+  await dialog.getByLabel('Project script').fill('scripts/other.sh');
+  await act('Preview change');
+  await act('Apply change');
+  await show('sh · scripts/other.sh');
+  await btn('Remove hook').click();
+  await dialog.getByText(/No handler/).waitFor();
+  await act('Apply change');
+  await btn('Remove hook').waitFor({ state: 'detached' });
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await btn('Remove hook').count(), 0);
+  await main.getByRole('link', { name: 'Manage switch and recovery copies' }).click();
+  await btn('Preview restore').first().click();
+  await act('Restore file');
+  await dialog.waitFor({ state: 'detached' });
+  await btn('Hooks').click();
+  await show('sh · scripts/other.sh');
+  assert.ok(!(await main.innerText()).includes('PRIVATE_ARGUMENT'));
 }

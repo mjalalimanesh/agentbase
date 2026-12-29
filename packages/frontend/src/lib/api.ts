@@ -1,6 +1,6 @@
 import type { Activity, ActivityOverview } from "@/lib/activity";
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
-import type { EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
+import type { HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
 
@@ -65,6 +65,7 @@ export const api = {
     }),
   projectInventory: (project: string) =>
     request<InventoryResult>(projectEndpoint(project, "inventory")),
+  projectHooks: (project: string) => request<HooksReport>(projectEndpoint(project, "hooks")),
   projectSettings: (project: string) =>
     request<SettingsReport>(projectEndpoint(project, "settings")),
   previewEdit: (project: string, edit: ProjectEdit) =>

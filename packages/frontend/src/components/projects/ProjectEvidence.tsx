@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Inventory, ProjectSkill } from "@/lib/agentbase";
@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ProjectActivity } from "@/components/activity/ProjectActivity";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
+import { ProjectHooks } from "@/components/projects/ProjectHooks";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
 
 const gapMessages: Record<string, string> = {
@@ -151,6 +152,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
     { id: "activity", label: "Activity", icon: Activity },
     { id: "sources", label: "Skill sources", icon: ListTree },
     { id: "settings", label: "Settings", icon: SlidersHorizontal },
+    { id: "hooks", label: "Hooks", icon: Terminal },
     { id: "history", label: "History", icon: History },
   ];
   const selected = items.find(item => item.id === view)?.id ?? "overview";
@@ -175,6 +177,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
         ? <ProjectActivity id={id} />
         : <p className="text-sm text-ink-muted">Local streams are unavailable on this platform.</p>)}
       {selected === "sources" && <Sources scan={scan} />}
+      {selected === "hooks" && <ProjectHooks id={id} />}
       {selected === "settings" && <ProjectSettings id={id} />}
       {selected === "history" && (result.historySupported
         ? <ProjectHistory id={id} scan={scan} />

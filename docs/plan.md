@@ -62,8 +62,10 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 ### 1.1 Hooks
 
-- [ ] **1.11** Parse hook sources, triggers, conditions, commands, script paths and working directories without running them. Show missing targets and unrecognized syntax.
-- [ ] **1.12** Support previewed create, edit, enable, disable and remove operations where supported. Test round trips, unknown keys, rollback and shared scope.
+- [x] **1.11** Parse hook sources, triggers, conditions, commands, script paths and working directories without running them. Show missing targets and unrecognized syntax.
+  - [Hook inspection](hooks.md) on Claude Code settings and standalone Codex hooks reports literal script references, conditions, missing files and gaps. [Passive tests](../crates/agentbase-backend/tests/hooks.rs) verify commands and private inputs stay inactive.
+- [x] **1.12** Support previewed create, edit, enable, disable and remove operations where supported. Test round trips, unknown keys, rollback and shared scope.
+  - [Linux tests](../crates/agentbase-backend/tests/hooks.rs) and [Chromium](../scripts/test-project-browser.mjs) verify scoped Claude Code command creation, editing, removal, the supported file-level switch, shared scope warnings, stale script refusal and exact rollback. Codex is read-only.
 
 ### 1.2 Unified settings
 

@@ -30,6 +30,7 @@ pub enum Runtime {
 pub enum Family {
     Skills,
     Settings,
+    Hooks,
     #[serde(rename = "rules")]
     Rules,
     #[serde(rename = "memory")]
@@ -45,6 +46,8 @@ pub enum Write {
     Copy,
     #[serde(rename = "Settings (Linux)")]
     Settings,
+    #[serde(rename = "Hooks (Linux)")]
+    Hooks,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,7 +79,7 @@ const fn integration(
         project_roots,
         read,
         write: match id {
-            Runtime::ClaudeCode => &[Write::Copy, Write::Settings],
+            Runtime::ClaudeCode => &[Write::Copy, Write::Settings, Write::Hooks],
             _ => &[Write::Copy],
         },
         live_mcp,
@@ -91,8 +94,8 @@ use Runtime::*;
 
 #[rustfmt::skip]
 pub static REGISTRY: &[Integration] = &[
-    integration(ClaudeCode, "Claude Code", &[".claude/skills"], &[Skills, Rules, Memory, Plugins, Mcp, Settings], true),
-    integration(Codex, "Codex", &[SHARED], &[Skills, Memory, Plugins, Mcp], true),
+    integration(ClaudeCode, "Claude Code", &[".claude/skills"], &[Skills, Rules, Memory, Plugins, Mcp, Settings, Hooks], true),
+    integration(Codex, "Codex", &[SHARED], &[Skills, Memory, Plugins, Mcp, Hooks], true),
     integration(Opencode, "OpenCode", &[SHARED], &[Skills, Plugins, Mcp], true),
     integration(Pi, "Pi", &[".pi/skills", SHARED], &[Skills, Rules, Mcp], true),
     integration(DeepseekHarness, "DeepSeek Harness", &[".dsh/skills", SHARED], &[Skills, Rules], false),

@@ -91,16 +91,62 @@ export interface SettingsReport {
 
 export const layerName = { user: "User", project: "Shared project", local: "Project local" };
 export type EditableLayer = Exclude<Layer, "user">;
+export type HookTrigger = "PreToolUse" | "PostToolUse" | "SessionStart" | "Stop";
+export type HookMatcher = "any" | "bash" | "read" | "write" | "edit" | "editOrWrite";
+export type ScriptDraft = { interpreter: "node" | "python3" | "sh" | "bash"; path: string };
+export type HookScript = {
+  interpreter: ScriptDraft["interpreter"] | "direct";
+  path: string;
+  base: "sessionStart" | "runtimeDirectory" | "gitRoot";
+  status: "present" | "missing" | "unreadable";
+  revision: string | null;
+};
+export type HookMutation =
+  | { action: "add"; trigger: HookTrigger; matcher: HookMatcher; script: ScriptDraft }
+  | { action: "change"; id: string; script: ScriptDraft }
+  | { action: "remove"; id: string };
+export interface Hook {
+  id: string;
+  revision: string;
+  trigger: string;
+  matcher: HookMatcher | "custom";
+  conditional: boolean;
+  conditionTool: HookMatcher | null;
+  customDirectory: boolean;
+  handler: "command" | "http" | "prompt" | "agent" | "mcp_tool" | "unknown";
+  script: HookScript | null;
+  editable: boolean;
+  unrecognized: boolean;
+}
+export interface HookSource {
+  path: string;
+  runtime: "claude-code" | "codex";
+  layer: Layer;
+  revision: string | null;
+  status: SettingsReport["sources"][number]["status"];
+  gaps: number;
+  truncated: boolean;
+  hooks: Hook[];
+}
+export interface HooksReport { observedAt: number; sources: HookSource[] }
+
 export type ProjectEdit =
+  | { operation: "hook"; layer: EditableLayer; revision: string; change: HookMutation }
   | { operation: "set"; layer: EditableLayer; key: SettingKey; value: boolean }
   | { operation: "restore"; layer: EditableLayer; backup: string };
 
-export interface EditDelta {
+export type EditDelta = {
+  kind: "hook";
+  trigger: string;
+  matcher: HookMatcher;
+  before: HookScript | null;
+  after: HookScript | null;
+} | {
   kind: "setting";
   key: SettingKey;
   before: boolean | null;
   after: boolean | null;
-}
+};
 
 interface RevisionChange {
   layer: EditableLayer;

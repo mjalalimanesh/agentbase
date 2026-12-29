@@ -4,12 +4,14 @@ These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Nod
 
 [Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) covers three Claude Code booleans and permission inspection. Linux project edits and restore are checked by [test-edits.mjs](../scripts/test-edits.mjs).
 
+[Hooks](hooks.md) covers Claude Code settings and standalone Codex hook files. Only selected Claude Code project handlers have an editor.
+
 <!-- fixture-matrix -->
 
 | Integration | Project skill roots | Read | Write | Live MCP | Activity | Trace | Security |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings | Copy, Settings (Linux) | Ask | Pipe | Selected events | — |
-| Codex | `.agents/skills` | Skills, memory, plugins, MCP | Copy | Ask | Pipe | Selected events | — |
+| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux), Hooks (Linux) | Ask | Pipe | Selected events | — |
+| Codex | `.agents/skills` | Skills, memory, plugins, MCP, Hooks | Copy | Ask | Pipe | Selected events | — |
 | OpenCode | `.agents/skills` | Skills, plugins, MCP | Copy | Ask | — | — | — |
 | Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
 | DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules | Copy | — | — | — | — |

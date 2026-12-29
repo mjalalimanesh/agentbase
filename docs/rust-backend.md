@@ -42,6 +42,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | Method and suffix | Action |
 | --- | --- |
 | GET /inventory | Read current sources. With no worker configured returns enabled false. No database is opened. |
+| GET /hooks | Read selected [hook declarations](hooks.md) and check project script targets. |
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | POST /settings/preview | Preview a typed project edit or restore. Never send a path. |
 | POST /settings/apply | Supply the identical edit, its preview token and confirm true. Changes to the source or inspected layers require a fresh preview. |
