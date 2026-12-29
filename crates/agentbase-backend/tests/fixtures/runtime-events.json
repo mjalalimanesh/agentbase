@@ -1,0 +1,349 @@
+{
+  "versions": {
+    "codex": "0.180.0",
+    "claude": "2.1.358"
+  },
+  "runs": [
+    {
+      "runtime": "codex",
+      "case": "codex-ok",
+      "exit": 0,
+      "records": [
+        {
+          "type": "thread.started",
+          "thread_id": "codex-ok"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "error",
+            "id": "i0"
+          }
+        },
+        {
+          "type": "turn.started"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "agent_message",
+            "id": "i1"
+          }
+        },
+        {
+          "type": "turn.completed"
+        }
+      ]
+    },
+    {
+      "runtime": "codex",
+      "case": "codex-fail",
+      "exit": 1,
+      "records": [
+        {
+          "type": "thread.started",
+          "thread_id": "codex-fail"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "error",
+            "id": "i0"
+          }
+        },
+        {
+          "type": "turn.started"
+        },
+        {
+          "type": "item.started",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "in_progress"
+          }
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "failed",
+            "exit_code": 1
+          }
+        },
+        {
+          "type": "error"
+        },
+        {
+          "type": "turn.failed"
+        }
+      ]
+    },
+    {
+      "runtime": "claude",
+      "case": "claude-ok",
+      "exit": 0,
+      "records": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "session_id": "claude-ok"
+        },
+        {
+          "type": "assistant",
+          "session_id": "claude-ok",
+          "message": {
+            "content": [
+              {
+                "type": "tool_use",
+                "name": "Read",
+                "id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "session_id": "claude-ok",
+          "message": {
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "session_id": "claude-ok",
+          "subtype": "success",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "runtime": "claude",
+      "case": "claude-fail",
+      "exit": 1,
+      "records": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "session_id": "claude-fail"
+        },
+        {
+          "type": "assistant",
+          "session_id": "claude-fail",
+          "message": {
+            "content": [
+              {
+                "type": "tool_use",
+                "name": "Read",
+                "id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "session_id": "claude-fail",
+          "message": {
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "read",
+                "is_error": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "session_id": "claude-fail",
+          "subtype": "success",
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "runtime": "codex",
+      "case": "codex-repeat",
+      "exit": 0,
+      "records": [
+        {
+          "type": "thread.started",
+          "thread_id": "codex-repeat"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "error",
+            "id": "i0"
+          }
+        },
+        {
+          "type": "turn.started"
+        },
+        {
+          "type": "item.started",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "in_progress"
+          }
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "failed",
+            "exit_code": 1
+          }
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "agent_message",
+            "id": "i2"
+          }
+        },
+        {
+          "type": "turn.completed"
+        }
+      ]
+    },
+    {
+      "runtime": "codex",
+      "case": "codex-fail-repeat",
+      "exit": 1,
+      "records": [
+        {
+          "type": "thread.started",
+          "thread_id": "codex-fail-repeat"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "error",
+            "id": "i0"
+          }
+        },
+        {
+          "type": "turn.started"
+        },
+        {
+          "type": "item.started",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "in_progress"
+          }
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "type": "command_execution",
+            "id": "i1",
+            "status": "failed",
+            "exit_code": 1
+          }
+        },
+        {
+          "type": "error"
+        },
+        {
+          "type": "turn.failed"
+        }
+      ]
+    },
+    {
+      "runtime": "claude",
+      "case": "claude-repeat",
+      "exit": 0,
+      "records": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "session_id": "claude-repeat"
+        },
+        {
+          "type": "assistant",
+          "session_id": "claude-repeat",
+          "message": {
+            "content": [
+              {
+                "type": "tool_use",
+                "name": "Read",
+                "id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "session_id": "claude-repeat",
+          "message": {
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "session_id": "claude-repeat",
+          "subtype": "success",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "runtime": "claude",
+      "case": "claude-fail-repeat",
+      "exit": 1,
+      "records": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "session_id": "claude-fail-repeat"
+        },
+        {
+          "type": "assistant",
+          "session_id": "claude-fail-repeat",
+          "message": {
+            "content": [
+              {
+                "type": "tool_use",
+                "name": "Read",
+                "id": "read"
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "session_id": "claude-fail-repeat",
+          "message": {
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "read",
+                "is_error": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "session_id": "claude-fail-repeat",
+          "subtype": "success",
+          "is_error": true
+        }
+      ]
+    }
+  ]
+}

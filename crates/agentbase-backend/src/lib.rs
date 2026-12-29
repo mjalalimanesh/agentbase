@@ -1,6 +1,7 @@
 //! Local AgentBase domain logic. Adapters supply observations for one agent at a time.
 #![forbid(unsafe_code)]
 
+pub mod activity;
 pub mod comparison;
 #[cfg(target_os = "linux")]
 pub mod edits;

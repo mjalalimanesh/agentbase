@@ -49,11 +49,15 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 ### Early runtime experiment for Phase 3
 
-- [ ] **E.1** Select two candidates from Claude Code, Codex and OpenCode. Document versions, available official APIs, supported hooks, structured records and required permissions. Record what instrumentation changes for users.
-- [ ] **E.2** Define a minimal versioned event with source ID, runtime, project, session, optional parent, sequence, source and receipt times, outcome and evidence reference. Sketch its OpenTelemetry mapping.
-- [ ] **E.3** Run a successful task and a failed task outside AgentBase in each runtime. Capture only consented metadata. Compare detected sessions, state transitions, tool outcomes and configuration links against the known actions.
+- [x] **E.1** Select two candidates from Claude Code, Codex and OpenCode. Document versions, available official APIs, supported hooks, structured records and required permissions. Record what instrumentation changes for users.
+  - [Source comparison](runtime-experiment.md#source-choices) covers Codex CLI 0.180.0 and Claude Code 2.1.358, structured streams, hook alternatives and runtime trust.
+- [x] **E.2** Define a minimal versioned event with source ID, runtime, project, session, optional parent, sequence, source and receipt times, outcome and evidence reference. Sketch its OpenTelemetry mapping.
+  - [Version 1](runtime-experiment.md#event-version-1) has typed identifiers, no free-form text, optional source time and an OpenTelemetry mapping.
+- [x] **E.3** Run a successful task and a failed task outside AgentBase in each runtime. Capture only consented metadata. Compare detected sessions, state transitions, tool outcomes and configuration links against the known actions.
+  - [Offline exercise](runtime-experiment.md#controlled-exercise) used installed CLI clients against scripted responses in a loopback-only namespace. Both success and failure matched exit codes. Codex command execution was blocked in the nested sandbox. Configuration use remains unknown.
 - [ ] **E.4** Repeat with concurrent worktrees, a delegated task if supported, a collector restart and an offline interval. Replay duplicates and out-of-order events. Document missing evidence and stale-state behavior.
-- [ ] **E.5** Produce a redacted fixture and evidence table per runtime. Select, replace or narrow each integration. If only one works, ship a clearly scoped preview and keep the two-runtime milestone open.
+- [x] **E.5** Produce a redacted fixture and evidence table per runtime. Select, replace or narrow each integration. If only one works, ship a clearly scoped preview and keep the two-runtime milestone open.
+  - [Redacted records](../crates/agentbase-backend/tests/fixtures/runtime-events.json) and [evidence table](runtime-experiment.md#controlled-exercise) support two narrowly scoped, explicitly piped adapters. [Tests](../crates/agentbase-backend/tests/activity.rs) recovered all eight controlled outcomes.
 
 ### 1.1 Hooks
 
