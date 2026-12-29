@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, platform, tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
@@ -164,10 +164,55 @@ try {
   }
   await check('DSH universal staging, durable copy, cleanup and existing-target refusal', async () => {
     const options = { source: 'owner/repo', skill: 'Store Fixture', agents: ['deepseek-harness'] };
-    assert.equal((await ops.installSkills(options, undefined, fakeCLI)).exitCode, 0);
+    const installed = await ops.installSkills(options, undefined, fakeCLI);
+    assert.equal(installed.exitCode, 0, installed.stderr);
     assert.equal(await exists(join(dsh, 'skills', 'store-fixture', 'SKILL.md')), true);
     assert.equal(await exists(calls.at(-1).staging), false);
     const before = calls.length; assert.equal((await ops.installSkills(options, undefined, fakeCLI)).exitCode, 1); assert.equal(calls.length, before);
+  });
+  await check('concurrent DSH installs have one winner and preserve its complete bundle', async () => {
+    const options = { source: 'owner/repo', skill: 'race', agents: ['deepseek-harness'] };
+    const target = join(dsh, 'skills', 'race');
+    const stages = [];
+    let release;
+    const ready = new Promise(resolve => { release = resolve; });
+    const results = await Promise.all(['first', 'second'].map(id =>
+      ops.installSkills(options, undefined, async (...args) => {
+        const result = await fakeCLI(...args);
+        const stage = args[2];
+        await put(join(stage, '.agents', 'skills', 'race', 'assets', 'winner'), id);
+        stages.push(stage);
+        if (stages.length === 2) release();
+        await ready;
+        return result;
+      })
+    ));
+    assert.deepEqual(results.map(r => r.exitCode).sort(), [0, 1]);
+    assert.equal(await readFile(join(target, 'assets', 'winner'), 'utf8'), results[0].exitCode === 0 ? 'first' : 'second');
+    assert.equal(await exists(join(target, 'SKILL.md')), true);
+    for (const stage of stages) assert.equal(await exists(stage), false);
+  });
+  await check('DSH refuses a leaf symlink introduced during staging and cleans up a failed copy', async () => {
+    const options = { source: 'owner/repo', skill: 'late-link', agents: ['deepseek-harness'] };
+    const leaf = join(dsh, 'skills', options.skill);
+    const elsewhere = join(root, 'elsewhere');
+    await mkdir(elsewhere);
+    const failed = await ops.installSkills(options, undefined, async (...args) => {
+      const result = await fakeCLI(...args);
+      await link(elsewhere, leaf);
+      return result;
+    });
+    assert.equal(failed.exitCode, 1);
+    assert.equal((await lstat(leaf)).isSymbolicLink(), true);
+    assert.equal(await exists(join(elsewhere, 'SKILL.md')), false);
+    const broken = await ops.installSkills({ ...options, skill: 'broken' }, undefined, async (...args) => {
+      const result = await fakeCLI(...args);
+      await link(join(root, 'missing'), join(args[2], '.agents', 'skills', 'broken', 'assets'));
+      return result;
+    });
+    assert.equal(broken.exitCode, 1);
+    assert.equal(await exists(join(dsh, 'skills', 'broken')), false);
+    assert.equal(await exists(calls.at(-1).staging), false);
   });
   await check('option-like skill values never reach the CLI runner', async () => {
     const cli = await import('../packages/backend/dist/services/cli.js');

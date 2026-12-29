@@ -1,4 +1,4 @@
-import { access, cp, lstat, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { access, cp, lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises";
 import { platform, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { runSkillsCLI, validateSkillName, type CLIResult } from "./cli.js";
@@ -129,7 +129,13 @@ async function installHarnessSkill(
     // symlink into another agent's shared assets, even on a concurrent install.
     await mkdir(target);
     createdTarget = true;
-    await cp(canonical, target, { recursive: true, dereference: true, force: false, errorOnExist: true });
+    // Node also applies errorOnExist to the already reserved directory.
+    // Copy its children exclusively and finish each copy before cleanup can run.
+    for (const entry of await readdir(canonical)) {
+      await cp(join(canonical, entry), join(target, entry), {
+        recursive: true, dereference: true, force: false, errorOnExist: true,
+      });
+    }
     result.stdout += `\nInstalled DeepSeek Harness skill at ${target} (copy)`;
     return result;
   } catch (error) {
