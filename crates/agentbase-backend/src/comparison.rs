@@ -14,6 +14,7 @@ pub struct Comparison {
     pub after_at: u64,
     pub incomplete: bool,
     pub changes: Vec<Change>,
+    pub configuration_changes: Option<Vec<crate::configuration::Difference>>,
     pub permission_changes: Option<Vec<PermissionChange>>,
 }
 
@@ -157,6 +158,7 @@ pub fn compare(before: &Snapshot, after: &Snapshot) -> Result<Comparison, StoreE
         after_at: after.observed_at,
         incomplete: before.incomplete() || after.incomplete(),
         changes,
+        configuration_changes: crate::configuration::differences(before, after),
         permission_changes: compare_permissions(before, after),
     })
 }

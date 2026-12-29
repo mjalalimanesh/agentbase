@@ -107,6 +107,8 @@ pub struct SettingsSource {
     pub layer: Layer,
     pub path: &'static str,
     pub status: Status,
+    #[serde(skip)]
+    pub(crate) credential: bool,
     pub revision: Option<RevisionId>,
     pub values: BTreeMap<Key, bool>,
     pub rules: BTreeSet<Rule>,
@@ -140,6 +142,7 @@ impl SettingsSource {
             path: layer.path(),
             status: Status::Missing,
             revision: None,
+            credential: false,
             values: BTreeMap::new(),
             rules: BTreeSet::new(),
             unknown_keys: 0,
@@ -223,6 +226,8 @@ pub fn inspect(project: &Project, home: &Path) -> Result<SettingsReport, LocalEr
             let path = layer.resolve(home, project);
             match read_small(&path, MAX_SETTINGS) {
                 Ok(bytes) => {
+                    source.credential =
+                        std::str::from_utf8(&bytes).is_ok_and(crate::health::credentials::detected);
                     source.revision =
                         Some(project.workspace.resource(source.path).revision(&bytes));
                     source.status = match std::str::from_utf8(&bytes)

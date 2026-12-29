@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
+import { runtimeName, factName, factValue } from "@/lib/health";
 import { layerName } from "@/lib/agentbase";
 import { api } from "@/lib/api";
 import type { Comparison, Inventory, ResourceRef, Snapshot } from "@/lib/agentbase";
@@ -21,7 +22,7 @@ const labels = {
   layoutChanged: "Folders changed",
 };
 
-function Differences({ comparison, scan }: { comparison: Comparison; scan: Inventory }) {
+export function Differences({ comparison, scan }: { comparison: Comparison; scan: Inventory }) {
   const byId = new Map(scan.skills.map(s => [s.resource.id, s.resource.source]));
   const reference = (item: ResourceRef) => (
     <code className="text-xs text-ink-muted [overflow-wrap:anywhere]">
@@ -44,7 +45,22 @@ function Differences({ comparison, scan }: { comparison: Comparison; scan: Inven
           <p className="text-xs text-ink-muted">Claude Code · {layerName[rule.layer]} · Rule #{rule.id.slice(0, 10)}</p>
         </Card>
       ))}
-      {!comparison.changes.length && !comparison.permissionChanges?.length && <p className="text-sm text-ink-muted">No changes observed.</p>}
+      {!comparison.configurationChanges && <p className="text-xs text-ink-muted">Configuration comparison unavailable for this snapshot.</p>}
+      {comparison.configurationChanges?.map(({ id, before, after, executable, reviewExpansion }) => {
+        const item = (after ?? before)!;
+        return (
+          <Card key={id} className="space-y-2 text-sm [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{factName(item.detail)}</span>
+              {executable && <Badge variant="warning">Review executable hook change</Badge>}
+              {reviewExpansion && <Badge variant="warning">Review possible permission expansion</Badge>}
+            </div>
+            <p className="font-mono text-xs">{factValue(before)} → {factValue(after)}</p>
+            <p className="text-xs text-ink-muted">{runtimeName[item.runtime]} · {layerName[item.layer]} · Source #{id.slice(0, 10)}</p>
+          </Card>
+        );
+      })}
+      {!comparison.changes.length && !comparison.permissionChanges?.length && !comparison.configurationChanges?.length && <p className="text-sm text-ink-muted">No changes observed.</p>}
       {comparison.changes.map((c, index) => (
         <Card key={index} className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -133,7 +149,7 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
         </Button>
       </div>
       <p className="max-w-3xl text-sm text-ink-muted">
-        Save project skill revisions, agent matches, Claude Code project permission fingerprints and scan gaps locally. File names and contents stay out of history.
+        Save project skill, settings, instruction, hook and MCP revisions, agent matches, selected permission values and scan gaps locally. File names, commands and credential values stay out of history.
         Only current paths can be shown. Up to 50 snapshots are kept for 30 days, with cleanup when history is used.
       </p>
       {history.isLoading && <p role="status" className="text-sm text-ink-muted">Loading history…</p>}

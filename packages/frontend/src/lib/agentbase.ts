@@ -43,6 +43,7 @@ export interface Snapshot {
 }
 
 export interface Comparison {
+  configurationChanges: import("@/lib/health").ConfigurationChange[] | null;
   permissionChanges: { rule: Rule; added: boolean; reviewExpansion: boolean }[] | null;
   beforeAt: number;
   afterAt: number;

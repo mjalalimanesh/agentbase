@@ -125,6 +125,8 @@ impl Trigger {
 pub struct Hook {
     pub id: ResourceId,
     pub revision: RevisionId,
+    #[serde(skip)]
+    pub(crate) group_revision: RevisionId,
     pub trigger: Trigger,
     pub matcher: Matcher,
     pub conditional: bool,
@@ -143,6 +145,8 @@ pub struct Source {
     pub layer: Layer,
     pub path: &'static str,
     pub status: Status,
+    #[serde(skip)]
+    pub(crate) credential: bool,
     pub revision: Option<RevisionId>,
     pub hooks: Vec<Hook>,
     pub gaps: usize,
@@ -191,6 +195,17 @@ fn collect(source: &mut Source, project: &Project, body: &str) -> Result<(), Syn
                 source.gaps += 1;
                 continue;
             };
+            // Track group conditions independently of sibling commands.
+            let fields: Vec<_> = group
+                .properties
+                .iter()
+                .filter(|p| p.name.as_str() != "hooks")
+                .map(|p| &body[p.start()..p.end()])
+                .collect();
+            let group_revision = project
+                .workspace
+                .resource(source.path)
+                .revision(&serde_json::to_vec(&fields).expect("source fragments"));
             for (h, raw) in handlers.elements.iter().enumerate() {
                 if source.hooks.len() >= MAX_HANDLERS {
                     source.truncated = true;
@@ -232,6 +247,7 @@ fn collect(source: &mut Source, project: &Project, body: &str) -> Result<(), Syn
                     && item.get("shell").is_none()
                     && item.get("args").is_none();
                 source.hooks.push(Hook {
+                    group_revision: group_revision.clone(),
                     id,
                     revision,
                     trigger,
@@ -280,12 +296,15 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
             path,
             status: Status::Missing,
             revision: None,
+            credential: false,
             hooks: vec![],
             gaps: 0,
             truncated: false,
         };
         match read_small(&file, MAX_SETTINGS) {
             Ok(bytes) => {
+                source.credential =
+                    std::str::from_utf8(&bytes).is_ok_and(crate::health::credentials::detected);
                 source.revision = Some(project.workspace.resource(path).revision(&bytes));
                 source.status = match std::str::from_utf8(&bytes)
                     .map_err(|_| SyntaxError::Invalid)

@@ -5,7 +5,7 @@ mod observe;
 
 use agentbase_backend::{
     comparison::compare,
-    history::Snapshot,
+    configuration::capture,
     inventory,
     local::{LocalError, Project, now_ms},
     registry::REGISTRY,
@@ -47,6 +47,7 @@ enum Operation {
     Inventory {},
     Settings {},
     Hooks {},
+    Health {},
     CodexSettings {},
     #[cfg(target_os = "linux")]
     PreviewEdit {
@@ -152,6 +153,9 @@ fn handle(request: Request) -> Result<Value, Error> {
         Operation::CodexSettings {} => {
             return Ok(json!(agentbase_backend::codex::inspect(&root, &home)?));
         }
+        Operation::Health {} => {
+            return Ok(json!(agentbase_backend::health::inspect(&root, &home)?));
+        }
         Operation::Hooks {} => return Ok(json!(agentbase_backend::hooks::inspect(&root, &home)?)),
         Operation::Settings {} => return Ok(json!(settings::inspect(&root, &home)?)),
         #[cfg(target_os = "linux")]
@@ -180,17 +184,14 @@ fn handle(request: Request) -> Result<Value, Error> {
         }
         Operation::Capture {} => {
             let inventory = inventory::scan(&root)?;
-            let saved = store.save(
-                &Snapshot::from(&inventory).with_permissions(&settings::inspect(&root, &home)?),
-            )?;
+            let saved = store.save(&capture(&root, &home, &inventory)?)?;
             Ok(json!({ "snapshot": saved, "inventory": inventory }))
         }
         Operation::Compare { from, to } if from > 0 && to.is_none_or(|id| id > 0) => {
             let before = store.load(from, now)?;
             let after = match to {
                 Some(id) => store.load(id, now)?,
-                None => Snapshot::from(&inventory::scan(&root)?)
-                    .with_permissions(&settings::inspect(&root, &home)?),
+                None => capture(&root, &home, &inventory::scan(&root)?)?,
             };
             Ok(json!(compare(&before, &after)?))
         }

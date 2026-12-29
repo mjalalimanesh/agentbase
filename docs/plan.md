@@ -77,14 +77,17 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 ### 1.3 Configuration health and recovery
 
-- [ ] **1.31** Check missing dependencies, broken references, duplicate skills and conflicting rules. Label possible natural-language conflicts as hypotheses.
+- [x] **1.31** Check missing dependencies, broken references, duplicate skills and conflicting rules. Label possible natural-language conflicts as hypotheses.
+  - The [health tests](../crates/agentbase-backend/tests/health.rs) cover missing scripts, dangling links, duplicate files, shared aliases, competing rule policies and literal opposing instructions. The last check is a [limited hypothesis](health.md).
 - [ ] **1.32** Add history, diff, preview and restoration to each writable family. Exercise conflict resolution when the file has changed since capture.
 - [ ] **1.33** Verify recovery across interrupted multi-file updates. Show exactly which files changed, which were restored and which still need attention.
 
 ### 1.4 Capability and permission intelligence
 
-- [ ] **1.41** Compare filesystem scope, network, shell approval policy, tool access, hooks and authentication methods by project and runtime. Link to sources and distinguish configured, available, loaded, invoked, completed, inferred and unknown.
-- [ ] **1.42** Flag exposed credential patterns, insecure MCP settings, executable hook changes and expanded permissions. Ensure values never appear in findings, logs or exports.
+- [x] **1.41** Compare filesystem scope, network, shell approval policy, tool access, hooks and authentication methods by project and runtime. Link to sources and distinguish configured, available, loaded, invoked, completed, inferred and unknown.
+  - The [Health tab](health.md) compares selected Claude Code and Codex declarations within each project. [Browser checks](../scripts/test-project-browser.mjs) cover unknowns, source navigation and tool authentication hints. Runtime use needs independent evidence.
+- [x] **1.42** Flag exposed credential patterns, insecure MCP settings, executable hook changes and expanded permissions. Ensure values never appear in findings, logs or exports.
+  - [Classification and history tests](../crates/agentbase-backend/tests/health.rs) cover inline values, remote cleartext, changed commands and scripts and potential permission expansions. The [authenticated API](../scripts/test-agentbase.mjs) and browser keep fixture values out of results. No raw finding export is enabled.
 - [ ] **1.43** Record skill and plugin source, pinned revision, dependencies and integrity evidence. Distinguish a missing origin from a confirmed mismatch.
 - [ ] **1.44** Separate passive inspection from live queries. Test that scans and previews never launch a process or contact a server. Require consent for active MCP discovery and identify AgentBase-originated activity.
 - [ ] **Exit 1** In a seeded project, explain an effective permission, locate its source, preview a change and restore it. Report discovery and diagnosis times. Pass every supported rollback fixture.

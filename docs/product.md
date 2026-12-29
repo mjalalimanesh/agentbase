@@ -45,7 +45,7 @@ Team operation is a separate product decision. Before sharing telemetry, design 
 
 Start with a project and show its skills, memories, instructions, plugins, hooks, Model Context Protocol (MCP) servers and settings. Explain which global, project and local sources apply. Show precedence when the runtime's rules are known. Surface conflicts, unsupported syntax, duplicate resources, missing dependencies and broken references.
 
-Make permissions a first-class view. Compare filesystem scope, network access, shell approval rules, tools, hooks and authentication methods across agents. Each entry links to an origin. Flag expansions in access. Show credential references without their values. Distinguish a declared setting from a runtime-confirmed effective permission.
+Make permissions a first-class view. [Project health](health.md) compares configured filesystem scope, network access, shell approval rules, tools, hooks and authentication methods for the first two runtimes. Each entry links to an origin. Flag expansions in access. Show credential references without their values. Distinguish a declared setting from a runtime-confirmed effective permission.
 
 Preview edits and their effects on other consumers of shared files. Keep versioned history, detect concurrent changes, and support recovery. Later, let users compose their own profiles, preview compatibility, resolve drift and transfer compatible resources between projects, machines and teammates.
 

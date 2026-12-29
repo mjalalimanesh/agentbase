@@ -1,3 +1,4 @@
+import type { Health } from "@/lib/health";
 import type { Activity, ActivityOverview } from "@/lib/activity";
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
@@ -66,6 +67,7 @@ export const api = {
   projectInventory: (project: string) =>
     request<InventoryResult>(projectEndpoint(project, "inventory")),
   codexSettings: (project: string) => request<CodexReport>(projectEndpoint(project, "settings/codex")),
+  projectHealth: (project: string) => request<Health>(projectEndpoint(project, "health")),
   projectHooks: (project: string) => request<HooksReport>(projectEndpoint(project, "hooks")),
   projectSettings: (project: string) =>
     request<SettingsReport>(projectEndpoint(project, "settings")),

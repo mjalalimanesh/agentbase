@@ -118,8 +118,12 @@ pub struct Source {
     pub path: &'static str,
     pub revision: Option<RevisionId>,
     pub status: Status,
+    #[serde(skip)]
+    pub(crate) credential: bool,
     pub values: BTreeMap<Field, Value>,
     pub extra_roots: Option<usize>,
+    #[serde(skip)]
+    pub(crate) roots_revision: Option<RevisionId>,
     pub inline_hooks: bool,
     pub mcp_count: Option<usize>,
     pub has_profiles: bool,
@@ -151,9 +155,11 @@ impl Source {
             layer,
             path,
             revision: None,
+            credential: false,
             status: Status::Unreadable,
             values: BTreeMap::new(),
             extra_roots: None,
+            roots_revision: None,
             inline_hooks: false,
             mcp_count: None,
             has_profiles: false,
@@ -170,6 +176,8 @@ impl Source {
                 return src;
             }
         };
+        src.credential =
+            std::str::from_utf8(&bytes).is_ok_and(crate::health::credentials::detected);
         src.revision = Some(project.workspace.resource(path).revision(&bytes));
         let Some(doc) = std::str::from_utf8(&bytes)
             .ok()
@@ -193,6 +201,17 @@ impl Source {
             .and_then(Item::as_array)
             .filter(|a| a.iter().all(|v| v.is_str()))
             .map(|a| a.len());
+        src.roots_revision = doc
+            .get("sandbox_workspace_write")
+            .and_then(|s| s.get("writable_roots"))
+            .and_then(Item::as_array)
+            .and_then(|a| a.span())
+            .map(|range| {
+                project
+                    .workspace
+                    .resource("codex/roots")
+                    .revision(&bytes[range])
+            });
         src.inline_hooks = doc.get("hooks").is_some();
         src.mcp_count = doc
             .get("mcp_servers")

@@ -6,12 +6,14 @@ These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Nod
 
 [Hooks](hooks.md) covers Claude Code settings and standalone Codex hook files. Only selected Claude Code project handlers have an editor.
 
+Security indicates tested [configuration health checks](health.md) on selected Claude Code and Codex files. A result describes file evidence only. Process activity requires separate evidence.
+
 <!-- fixture-matrix -->
 
 | Integration | Project skill roots | Read | Write | Live MCP | Activity | Trace | Security |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux), Hooks (Linux) | Ask | Pipe | Selected events | — |
-| Codex | `.agents/skills` | Skills, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux) | Ask | Pipe | Selected events | — |
+| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux), Hooks (Linux) | Ask | Pipe | Selected events | Yes |
+| Codex | `.agents/skills` | Skills, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux) | Ask | Pipe | Selected events | Yes |
 | OpenCode | `.agents/skills` | Skills, plugins, MCP | Copy | Ask | — | — | — |
 | Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
 | DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules | Copy | — | — | — | — |

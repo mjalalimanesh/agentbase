@@ -4,8 +4,10 @@
 pub mod activity;
 pub mod codex;
 pub mod comparison;
+pub mod configuration;
 #[cfg(target_os = "linux")]
 pub mod edits;
+pub mod health;
 pub mod history;
 pub mod hooks;
 pub mod inventory;

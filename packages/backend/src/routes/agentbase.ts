@@ -41,6 +41,7 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     if (!agentBaseEnabled) return { enabled: false };
     return run(req, reply, { type: "inventory" });
   });
+  app.get(path + "/health", async (req: ProjectRequest, reply) => run(req, reply, { type: "health" }));
   app.get(path + "/hooks", async (req: ProjectRequest, reply) => run(req, reply, { type: "hooks" }));
   app.get(path + "/settings/codex", async (req: ProjectRequest, reply) => run(req, reply, { type: "codexSettings" }));
   app.get(path + "/settings", async (req: ProjectRequest, reply) => run(req, reply, { type: "settings" }));

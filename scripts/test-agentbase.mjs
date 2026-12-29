@@ -25,7 +25,7 @@ await isolatedHome(async fixture => {
 
   await withCli(fixture, async ({ request, token, base }) => {
     const path = await projectPath(request);
-    for (const [method, suffix] of [['GET', '/inventory'], ['GET', '/history'], ['POST', '/history'],
+    for (const [method, suffix] of [['GET', '/inventory'], ['GET', '/health'], ['GET', '/history'], ['POST', '/history'],
       ['POST', '/history/compare'], ['DELETE', '/history']]) {
       await request(path + suffix, { method, auth: false, status: 401 });
     }
@@ -40,6 +40,15 @@ await isolatedHome(async fixture => {
     assert.ok(!JSON.stringify(result).includes(token));
     assert.ok(!JSON.stringify(result).includes(fixture.root));
     assert.equal(result.inventory.skills.length, 10);
+    await put(join(project, '.mcp.json'), { mcpServers: {
+      PRIVATE_SERVER: { type: 'http', url: 'http://example.invalid/PRIVATE_ADDRESS', headers: { Authorization: 'Bearer PRIVATE_VALUE' } },
+    } });
+    const health = await request(path + '/health');
+    for (const name of ['credential', 'cleartext', 'brokenLink']) assert.ok(health.findings.some(f => f.check === name));
+    assert.ok(!JSON.stringify(health).includes('PRIVATE'));
+    assert.ok(!JSON.stringify(health).includes('example.invalid'));
+    assert.ok(!JSON.stringify(health).includes(token));
+    await request(path + '/health', { headers: { origin: 'https://example.invalid' }, status: 403 });
     await assert.rejects(stat(join(home, '.skillhub/agentbase')), { code: 'ENOENT' });
     if (!result.historySupported) return;
     const history = path + '/history';

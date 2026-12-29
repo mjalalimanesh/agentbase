@@ -43,6 +43,20 @@ try {
       await btn('Skill sources').click();
       await show('No project skill files found.');
       await show(/Worktree unknown/);
+      const health = '**/api/agentbase/projects/*/health';
+      await page.route(health, route => route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
+      await btn('Health').click();
+      await show(/Could not inspect configuration/);
+      await page.unroute(health);
+      let releaseHealth;
+      const pendingHealth = new Promise(resolve => { releaseHealth = resolve; });
+      await page.route(health, async route => { await pendingHealth; await route.continue(); });
+      await btn('Retry health check').click();
+      await show(/Checking local declarations/);
+      releaseHealth();
+      await show(/No matches in the checked files/);
+      await show(/Auth · Unknown/);
+      await btn('Skill sources').click();
       await seedSkills(fixture);
       await btn('Re-scan').click();
       await show('2 scan gaps');
@@ -149,6 +163,27 @@ try {
         await show(/Shared project · live/);
         assert.equal(await readFile(codex,'utf8'), config);
       }
+      await put(join(fixture.project, '.mcp.json'), { mcpServers: {
+        PRIVATE_SERVER: { type: 'http', url: 'http://example.invalid/PRIVATE', headers: { Authorization: 'Bearer PRIVATE_VALUE' } },
+      } });
+      await btn('Health').click();
+      await show(/Unencrypted remote MCP address/);
+      await main.getByLabel('Filter by severity').selectOption('high');
+      await main.locator('summary').filter({ hasText: 'Possible inline credential' }).first().click();
+      await show('Hypothesis.');
+      await width();
+      await screenshot('health-mobile');
+      await main.getByRole('link', { name: '.mcp.json' }).first().click();
+      await show('Review credentials');
+      assert.ok(page.url().includes('#server-project-'));
+      assert.ok(!(await main.innerText()).includes('PRIVATE'));
+      assert.ok(!(await main.innerText()).includes('example.invalid'));
+      await page.setViewportSize({ width: 1360, height: 900 });
+      await main.getByRole('link', { name: 'Compare access' }).click();
+      await main.getByText('Configured access').first().scrollIntoViewIfNeeded();
+      await width();
+      await screenshot('health');
+      await page.setViewportSize({ width: 390, height: 844 });
       await btn('History').click();
 
       if (process.platform !== 'win32') {
@@ -158,10 +193,13 @@ try {
         await btn('Compare').click();
         await show('No changes observed.');
         await bundle(join(fixture.project, '.pi/skills/example'), 'Changed outside the app');
+        await put(join(fixture.project, 'scripts/missing.sh'), 'echo PRIVATE');
         await put(localSettings, { showTurnDuration: false, permissions: { allow: ['Read(/fixture-private)'] } });
         await btn('Compare').click();
         await show('Content changed');
         await show('Review possible permission expansion');
+        await show('Review executable hook change');
+        assert.ok(!(await main.innerText()).includes('PRIVATE'));
         assert.ok(!(await main.innerText()).includes('fixture-private'));
         await show(/Affected agents · codex, opencode, pi/);
         await width();

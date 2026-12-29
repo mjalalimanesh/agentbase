@@ -43,6 +43,8 @@ pub struct Snapshot {
     pub gaps: Vec<Reason>,
     #[serde(default)]
     pub permissions: Option<PermissionSnapshot>,
+    #[serde(default)]
+    pub configuration: Option<crate::configuration::Configuration>,
     pub truncated: bool,
 }
 
@@ -110,6 +112,7 @@ impl From<&Inventory> for Snapshot {
             observed_at: scan.observed_at,
             resources,
             permissions: None,
+            configuration: None,
             gaps: scan.gaps.iter().map(|g| g.reason).collect(),
             truncated: scan.truncated,
         }
@@ -139,6 +142,7 @@ impl Snapshot {
     pub fn incomplete(&self) -> bool {
         self.truncated
             || !self.gaps.is_empty()
+            || self.configuration.as_ref().is_some_and(|c| c.incomplete)
             || self.permissions.as_ref().is_some_and(|p| p.incomplete)
     }
 }

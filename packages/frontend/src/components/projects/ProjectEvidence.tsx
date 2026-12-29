@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { ShieldCheck, Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Inventory, ProjectSkill } from "@/lib/agentbase";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ProjectActivity } from "@/components/activity/ProjectActivity";
+import { ProjectHealth } from "@/components/projects/ProjectHealth";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectHooks } from "@/components/projects/ProjectHooks";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
@@ -144,12 +145,13 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
       {children}
     </>
   );
-  if (!result) return <><div role="status" className="text-sm text-ink-muted">Checking project sources…</div>{children}</>;
+  if (!result) return <div role="status" className="text-sm text-ink-muted">Checking project sources…</div>;
   const scan = result.inventory;
   const view = params.get("view");
   const items = [
     { id: "overview", label: "Overview", icon: Layers },
     { id: "activity", label: "Activity", icon: Activity },
+    { id: "health", label: "Health", icon: ShieldCheck },
     { id: "sources", label: "Skill sources", icon: ListTree },
     { id: "settings", label: "Settings", icon: SlidersHorizontal },
     { id: "hooks", label: "Hooks", icon: Terminal },
@@ -176,6 +178,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
       {selected === "activity" && (result.historySupported
         ? <ProjectActivity id={id} />
         : <p className="text-sm text-ink-muted">Local streams are unavailable on this platform.</p>)}
+      {selected === "health" && <ProjectHealth id={id} />}
       {selected === "sources" && <Sources scan={scan} />}
       {selected === "hooks" && <ProjectHooks id={id} />}
       {selected === "settings" && <ProjectSettings id={id} />}
