@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is the existing application and its migration baseline. Phases 1–4 are the full product. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Build the first read-only Rust adapter and run the runtime experiment during Phase 1. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
+**Start here.** Continue the Phase 1 foundation and run the early runtime experiment. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
 
 ## Phase 0 — Preserve the working product
 
@@ -28,9 +28,12 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
 
 ### Foundation and first working slice
 
-- [ ] **1.01** Define IDs and relationships for runtime integrations, projects, worktrees, resources, consumers, revisions and sessions. Demonstrate a single shared skill with two consuming agents.
-- [ ] **1.02** Implement a registry with independent read, write, activity, trace and security capabilities. Generate the supported-feature matrix from tested declarations.
-- [ ] **1.03** Port one read-only project skill scan to Rust. Compare the output with the legacy scanner on the same synthetic fixtures. Document differences.
+- [x] **1.01** Define IDs and relationships for runtime integrations, projects, worktrees, resources, consumers, revisions and sessions. Demonstrate a single shared skill with two consuming agents.
+  - [Typed identities](../crates/agentbase-backend/src/model.rs) pass the two-consumer, revision and session scope tests.
+- [x] **1.02** Implement a registry with independent read, write, activity, trace and security capabilities. Generate the supported-feature matrix from tested declarations.
+  - [Registry](../crates/agentbase-backend/src/registry.rs) compared with 18 fixture integrations and the generated [matrix](integrations.md) by `npm run verify:parity`.
+- [x] **1.03** Port one read-only project skill scan to Rust. Compare the output with the legacy scanner on the same synthetic fixtures. Document differences.
+  - [Parity test](../scripts/test-inventory.mjs) matched 42 attributions for 10 files on Linux. [Differences and limits](rust-backend.md#compatibility) include tighter symlink boundaries and explicit gaps.
 - [ ] **1.04** Select storage and transport after testing local queries, retention and restart recovery. Document schema migrations, workspace boundaries, API authentication and how to revert to Fastify.
 - [ ] **1.05** Serve the first Rust inventory through an authenticated local API. Display it in the existing React project view. Test unauthorized requests, token handling, unavailable backends and the fallback path.
 - [ ] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.

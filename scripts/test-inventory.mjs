@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { worker } from './lib/worker.mjs';
 import { checkCoverage } from './lib/coverage.mjs';
 import { readFile, realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -78,7 +79,7 @@ await isolatedHome(async fixture => {
     assert.ok(installed && installed.scope === 'global', id);
     assert.match(await readFile(join(installed.path, 'SKILL.md'), 'utf8'), /Synthetic skill/);
   }
-  await checkCoverage(agents.map(({ id, name }) => ({
+  const coverage = agents.map(({ id, name }) => ({
     id, name,
     projectRoots: Object.keys(projectConsumers).filter(dir => projectConsumers[dir].includes(id))
       .sort((a, b) => Number(a === '.agents/skills') - Number(b === '.agents/skills')),
@@ -91,7 +92,34 @@ await isolatedHome(async fixture => {
     ].filter(Boolean),
     write: ['Copy'], liveMcp: ids(mcp).includes(id),
     activity: false, trace: false, security: false,
-  })));
+  }));
+  if (process.argv.includes('--rust')) {
+    const registry = (await worker(fixture, { action: 'registry' })).data;
+    assert.deepEqual(registry, coverage);
+    await checkCoverage(registry);
+    const payload = { action: 'inventory', parent: projects, project };
+    const { data } = await worker(fixture, payload);
+    const flags = s => [s.hasScripts, s.hasAssets, s.hasReferences];
+    const actual = data.skills.flatMap(s => s.resource.consumers.map(c =>
+      [c.runtime, c.path, ...flags(s)]));
+    const expected = skills.filter(s => s.scope === 'project').map(s =>
+      [s.agentId, relative(project, s.path).split('\\').join('/'), ...flags(s)]);
+    assert.deepEqual(actual.sort(), expected.sort());
+    assert.equal(data.truncated, false);
+    assert.deepEqual(data.gaps.map(g => g.reason).sort(), ['brokenLink', 'invalidMetadata', 'invalidMetadata']);
+    assert.ok(Object.values(data.presence).every(p =>
+      p.installation === 'unknown' && p.activeSession === 'unknown'));
+    assert.equal(data.presence.codex.configuration, 'unknown');
+    assert.equal(data.presence.codex.sharedResource, 'observed');
+    assert.equal(data.presence.pi.configuration, 'observed');
+    const next = await worker(fixture, payload);
+    assert.deepEqual(next.data.skills, data.skills, 'stable IDs and ordering across process restarts');
+    assert.ok((await worker(fixture, { ...payload, parent: home })).error);
+    assert.ok((await worker(fixture, { ...payload, extra: true })).error);
+    console.log(`Rust parity passed for ${actual.length} attributions across ${data.skills.length} physical skills.`);
+  } else {
+    await checkCoverage(coverage);
+  }
   const duplicate = await discoverProjects([projects, projects, join(home, 'missing')]);
   assert.equal(duplicate.length, 2, 'legacy project discovery repeats configured roots');
   assert.equal(duplicate[0].id, duplicate[1].id);

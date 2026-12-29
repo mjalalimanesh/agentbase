@@ -19,12 +19,13 @@ npm run build
 node scripts/test-harnesses.mjs
 node scripts/test-inventory.mjs
 node scripts/test-contracts.mjs
+npm run verify:parity
 node scripts/check-docs.mjs
 ```
 
 For production browser workflows, run `npx playwright install chromium` once, then `npm run verify:browser` after building. Playwright is development-only. The [browser suite](../scripts/test-browser.mjs) checks navigation, API recovery, project selection and the primary resource views at desktop and narrow widths. Browser network requests are restricted to the fixture server.
 
-Each test process creates and removes its own temporary home. CLI checks require an ephemeral loopback port and discard the CLI's startup output. [Fixtures](../scripts/lib/fixtures.mjs) cover every project skill root, shared aliases, missing targets, duplicate names, malformed metadata, overrides and several resource families. The [inventory test](../scripts/test-inventory.mjs) checks expected consumers, source counts and the [coverage matrix](integrations.md). To update the table after a reviewed change, run `node scripts/test-inventory.mjs --write` and inspect the diff. The [harness](../scripts/test-harnesses.mjs) injects a fake skills runner. The [CLI suite](../scripts/test-contracts.mjs) loads [process and fetch mocks](../scripts/lib/mock-external.mjs). No credentials, agent launches or downloads are needed after dependencies are installed.
+Each test process creates and removes its own temporary home. CLI checks require an ephemeral loopback port and discard the CLI's startup output. [Fixtures](../scripts/lib/fixtures.mjs) cover every project skill root, shared aliases, missing targets, duplicate names, malformed metadata, overrides and several resource families. The [inventory test](../scripts/test-inventory.mjs) checks expected consumers, source counts and the [coverage matrix](integrations.md). To update the table after a reviewed change, run `node scripts/test-inventory.mjs --rust --write` and inspect the diff. The [harness](../scripts/test-harnesses.mjs) injects a fake skills runner. The [CLI suite](../scripts/test-contracts.mjs) loads [process and fetch mocks](../scripts/lib/mock-external.mjs). No credentials, agent launches or downloads are needed after dependencies are installed.
 
 ## Legacy contract held by the CLI suite
 

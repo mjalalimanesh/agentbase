@@ -1,6 +1,13 @@
 //! Local AgentBase domain logic. Adapters supply observations for one agent at a time.
 #![forbid(unsafe_code)]
 
+pub mod inventory;
+pub mod local;
+pub mod model;
+pub mod registry;
+
+use serde::{Deserialize, Serialize};
+
 /// Independent observations in a single inventory snapshot.
 /// A missing signal means unknown, never a confirmed absence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,7 +19,8 @@ pub enum Signal {
 }
 
 /// Evidence for one integration at the time of a scan.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Presence {
     pub shared_resource: Evidence,
     pub configuration: Evidence,
@@ -20,7 +28,8 @@ pub struct Presence {
     pub active_session: Evidence,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Evidence {
     #[default]
     Unknown,

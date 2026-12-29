@@ -1,0 +1,141 @@
+//! Versioned integration IDs and independently declared capabilities.
+//! The compatibility matrix includes operations still owned by SkillHub Local.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Runtime {
+    ClaudeCode,
+    Codex,
+    Opencode,
+    Pi,
+    DeepseekHarness,
+    Cursor,
+    GeminiCli,
+    GithubCopilot,
+    Windsurf,
+    Cline,
+    Amp,
+    Continue,
+    Roo,
+    Goose,
+    Antigravity,
+    HermesAgent,
+    Zed,
+    Warp,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize)]
+pub enum Family {
+    Skills,
+    #[serde(rename = "rules")]
+    Rules,
+    #[serde(rename = "memory")]
+    Memory,
+    #[serde(rename = "plugins")]
+    Plugins,
+    #[serde(rename = "MCP")]
+    Mcp,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize)]
+pub enum Write {
+    Copy,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Integration {
+    pub id: Runtime,
+    pub name: &'static str,
+    pub project_roots: &'static [&'static str],
+    pub read: &'static [Family],
+    pub write: &'static [Write],
+    pub live_mcp: bool,
+    pub activity: bool,
+    pub trace: bool,
+    pub security: bool,
+}
+
+pub const SHARED: &str = ".agents/skills";
+
+const fn integration(
+    id: Runtime,
+    name: &'static str,
+    project_roots: &'static [&'static str],
+    read: &'static [Family],
+    live_mcp: bool,
+) -> Integration {
+    Integration {
+        id,
+        name,
+        project_roots,
+        read,
+        write: &[Write::Copy],
+        live_mcp,
+        activity: false,
+        trace: false,
+        security: false,
+    }
+}
+
+use Family::*;
+use Runtime::*;
+
+#[rustfmt::skip]
+pub static REGISTRY: &[Integration] = &[
+    integration(ClaudeCode, "Claude Code", &[".claude/skills"], &[Skills, Rules, Memory, Plugins, Mcp], true),
+    integration(Codex, "Codex", &[SHARED], &[Skills, Memory, Plugins, Mcp], true),
+    integration(Opencode, "OpenCode", &[SHARED], &[Skills, Plugins, Mcp], true),
+    integration(Pi, "Pi", &[".pi/skills", SHARED], &[Skills, Rules, Mcp], true),
+    integration(DeepseekHarness, "DeepSeek Harness", &[".dsh/skills", SHARED], &[Skills, Rules], false),
+    integration(Cursor, "Cursor", &[SHARED], &[Skills, Rules, Plugins, Mcp], true),
+    integration(GeminiCli, "Gemini CLI", &[SHARED], &[Skills, Rules, Memory, Plugins, Mcp], true),
+    integration(GithubCopilot, "GitHub Copilot", &[SHARED], &[Skills, Rules, Mcp], true),
+    integration(Windsurf, "Windsurf", &[".windsurf/skills"], &[Skills, Rules, Memory, Mcp], true),
+    integration(Cline, "Cline", &[SHARED], &[Skills, Rules, Memory, Mcp], true),
+    integration(Amp, "Amp", &[SHARED], &[Skills], false),
+    integration(Continue, "Continue", &[".continue/skills"], &[Skills, Mcp], true),
+    integration(Roo, "Roo Code", &[".roo/skills"], &[Skills], false),
+    integration(Goose, "Goose", &[".goose/skills"], &[Skills], false),
+    integration(Antigravity, "Antigravity", &[SHARED], &[Skills], false),
+    integration(HermesAgent, "Hermes Agent", &[".hermes/skills"], &[Skills], false),
+    integration(Zed, "Zed", &[SHARED], &[Skills, Mcp], true),
+    integration(Warp, "Warp", &[SHARED], &[Skills], false),
+];
+
+impl Runtime {
+    pub fn integration(self) -> &'static Integration {
+        REGISTRY
+            .iter()
+            .find(|r| r.id == self)
+            .expect("runtime missing from registry")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn capability_claims_are_independent() {
+        let ids = REGISTRY.iter().map(|r| r.id).collect::<BTreeSet<_>>();
+        assert_eq!(ids.len(), 18);
+        assert_eq!(ids.len(), REGISTRY.len());
+        assert_eq!(REGISTRY.iter().filter(|r| r.live_mcp).count(), 11);
+        assert!(
+            REGISTRY
+                .iter()
+                .all(|r| !r.activity && !r.trace && !r.security)
+        );
+        // A future parser can read a declaration without supporting any write or probe.
+        let read_only = Integration {
+            write: &[],
+            ..integration(Pi, "Test", &[SHARED], &[Mcp], false)
+        };
+        assert!(read_only.read.contains(&Mcp));
+        assert!(!read_only.live_mcp && read_only.write.is_empty());
+    }
+}
