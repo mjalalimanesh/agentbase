@@ -1,5 +1,6 @@
 //! The only settings writer. Typed requests select fixed scopes, never paths.
 //! Previews expose field-level deltas. Recovery copies remain local and private.
+use crate::codex;
 use crate::hooks::{self, Matcher, Script, Trigger};
 use crate::json_file;
 use crate::local::{Project, now_ms, read_small};
@@ -57,6 +58,11 @@ pub(crate) fn random_id() -> Result<String, EditError> {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "operation", deny_unknown_fields)]
 pub enum Edit {
+    Codex {
+        revision: RevisionId,
+        key: codex::Field,
+        value: codex::Value,
+    },
     Set {
         layer: Layer,
         key: Key,
@@ -76,6 +82,7 @@ pub enum Edit {
 impl Edit {
     fn layer(&self) -> Layer {
         match self {
+            Edit::Codex { .. } => Layer::Project,
             Edit::Set { layer, .. } | Edit::Hook { layer, .. } | Edit::Restore { layer, .. } => {
                 *layer
             }
@@ -86,6 +93,11 @@ impl Edit {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Delta {
+    Codex {
+        key: codex::Field,
+        before: codex::Value,
+        after: codex::Value,
+    },
     Hook {
         trigger: Trigger,
         matcher: Matcher,
@@ -100,8 +112,21 @@ pub enum Delta {
 }
 
 impl Delta {
+    fn path(&self, layer: Layer) -> &'static str {
+        if matches!(self, Self::Codex { .. }) {
+            codex::PROJECT_PATH
+        } else {
+            layer.path()
+        }
+    }
+
     fn reverse(&self) -> Self {
         match self {
+            Self::Codex { key, before, after } => Self::Codex {
+                key: *key,
+                before: *after,
+                after: *before,
+            },
             Self::Hook {
                 trigger,
                 matcher,
@@ -232,7 +257,7 @@ fn load_backup(dir: &Path, id: &str, project: &Project) -> Result<Backup, EditEr
     let info = &backup.info;
     let expected = project
         .workspace
-        .resource(info.layer.path())
+        .resource(info.delta.path(info.layer))
         .revision(backup.original.as_bytes());
     if backup.version != 1 || info.id != id || expected != info.before || info.layer == Layer::User
     {
@@ -316,21 +341,49 @@ fn prepare(
     home: &Path,
     project: &Project,
     target: &Target,
+    path: &'static str,
     edit: &Edit,
 ) -> Result<Prepared, EditError> {
     let layer = edit.layer();
-    let resource: ResourceId = project.workspace.resource(layer.path());
+    let resource: ResourceId = project.workspace.resource(path);
     let before = resource.revision(target.body().as_bytes());
-    let report = settings::inspect(project, home).map_err(|_| EditError::Io)?;
-    let source = report
-        .sources
-        .iter()
-        .find(|s| s.layer == layer)
-        .ok_or(EditError::Unsupported)?;
-    if source.status != Status::Parsed || source.revision.as_ref() != Some(&before) {
-        return Err(EditError::Unsupported);
-    }
+    let mut toml = None;
+    let sources = if path == codex::PROJECT_PATH {
+        let report = codex::inspect(project, home).map_err(|_| EditError::Io)?;
+        if report.sources[1].status != Status::Parsed
+            || report.sources[1].revision.as_ref() != Some(&before)
+        {
+            return Err(EditError::Unsupported);
+        }
+        let sources = serde_json::to_value(&report.sources).map_err(|_| EditError::Io)?;
+        toml = Some(report);
+        sources
+    } else {
+        let report = settings::inspect(project, home).map_err(|_| EditError::Io)?;
+        let source = report
+            .sources
+            .iter()
+            .find(|s| s.layer == layer)
+            .ok_or(EditError::Unsupported)?;
+        if source.status != Status::Parsed || source.revision.as_ref() != Some(&before) {
+            return Err(EditError::Unsupported);
+        }
+        serde_json::to_value(&report.sources).map_err(|_| EditError::Io)?
+    };
     let (proposed, delta) = match edit {
+        Edit::Codex {
+            revision,
+            key,
+            value,
+        } => {
+            if revision != &before {
+                return Err(EditError::Conflict);
+            }
+            if !toml.is_some_and(|r| r.resolutions.iter().any(|f| f.key == *key && f.editable)) {
+                return Err(EditError::Unsupported);
+            }
+            codex::change(target.body(), *key, *value)?
+        }
         Edit::Hook {
             revision, change, ..
         } => {
@@ -356,7 +409,12 @@ fn prepare(
             (saved.original, saved.info.delta.reverse())
         }
     };
-    if proposed.len() as u64 > MAX_SETTINGS || json_file::object(&proposed).is_err() {
+    let invalid = if path == codex::PROJECT_PATH {
+        toml_edit::Document::parse(proposed.as_str()).is_err()
+    } else {
+        json_file::object(&proposed).is_err()
+    };
+    if proposed.len() as u64 > MAX_SETTINGS || invalid || delta.path(layer) != path {
         return Err(EditError::Unsupported);
     }
     let after = resource.revision(proposed.as_bytes());
@@ -374,6 +432,9 @@ fn prepare(
         Delta::Setting {
             key: Key::DisableAllHooks,
             ..
+        } | Delta::Codex {
+            key: codex::Field::Hooks,
+            ..
         }
     ) {
         Some(
@@ -389,7 +450,7 @@ fn prepare(
         &before,
         &after,
         target.identity(),
-        &report.sources,
+        &sources,
         &delta,
         affected,
     ))
@@ -399,7 +460,7 @@ fn prepare(
         preview: Preview {
             layer,
             token,
-            path: layer.path(),
+            path,
             before,
             after,
             delta,
@@ -409,16 +470,32 @@ fn prepare(
     })
 }
 
-fn resolve(home: &Path, project: &Project, edit: &Edit) -> Result<Target, EditError> {
+fn resolve(
+    home: &Path,
+    project: &Project,
+    edit: &Edit,
+) -> Result<(Target, &'static str), EditError> {
     if edit.layer() == Layer::User {
         return Err(EditError::UnsafePath);
     }
-    Target::open(&edit.layer().resolve(home, project))
+    let path = match edit {
+        Edit::Codex { .. } => codex::PROJECT_PATH,
+        Edit::Restore { layer, backup } => {
+            let dir = recovery_dir(home, project, false)?.ok_or(EditError::Backup)?;
+            let stored = load_backup(&dir, backup, project)?;
+            if *layer != stored.info.layer {
+                return Err(EditError::Conflict);
+            }
+            stored.info.delta.path(*layer)
+        }
+        _ => edit.layer().path(),
+    };
+    Ok((Target::open(&project.root.join(path))?, path))
 }
 
 pub fn preview(home: &Path, project: &Project, edit: &Edit) -> Result<Preview, EditError> {
-    let target = resolve(home, project, edit)?;
-    Ok(prepare(home, project, &target, edit)?.preview)
+    let (target, path) = resolve(home, project, edit)?;
+    Ok(prepare(home, project, &target, path, edit)?.preview)
 }
 
 pub fn apply(
@@ -427,9 +504,9 @@ pub fn apply(
     edit: &Edit,
     token: &RevisionId,
 ) -> Result<BackupInfo, EditError> {
-    let target = resolve(home, project, edit)?;
+    let (target, path) = resolve(home, project, edit)?;
     target.lock()?;
-    let prepared = prepare(home, project, &target, edit)?;
+    let prepared = prepare(home, project, &target, path, edit)?;
     if &prepared.preview.token != token {
         return Err(EditError::Conflict);
     }

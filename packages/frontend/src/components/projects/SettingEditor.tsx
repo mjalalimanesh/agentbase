@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import {
-  layerName, type EditableLayer, type EditDelta, type ProjectEdit, type RecoveryCopy,
+  layerName, type CodexField, type CodexValue, type EditableLayer, type EditDelta, type ProjectEdit, type RecoveryCopy,
   type SettingKey, type SettingsReport,
 } from "@/lib/agentbase";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,23 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 
 type Sources = SettingsReport["sources"];
 type Props = { id: string; sources: Sources };
-const valueText = (v: boolean | null | undefined) => v == null ? "Unset" : String(v);
+const valueText = (v: boolean | string | null | undefined) => v == null ? "Unset" : String(v);
 export const fieldStyle = "mt-1.5 block w-full rounded-lg bg-base border border-line px-3 py-2 text-sm text-ink";
+
+export function CodexImpact({ field, value }: { field: CodexField; value: CodexValue }) {
+  const note = {
+    "sandbox_workspace_write.network_access": value === "enabled"
+      ? "This can allow outbound network connections in the workspace-write sandbox."
+      : "Workspace commands that use the network may fail.",
+    "features.hooks": value === "enabled"
+      ? "Trusted hooks could execute commands. Review the hook sources first."
+      : "Configured handlers may stop running. Managed policy may override this setting.",
+    web_search: value === "live" ? "Live search can send queries to an external service." : "This changes the available web search mode.",
+    approval_policy: value === "never" ? "Codex will not ask to escalate. Operations outside the sandbox can fail."
+      : "Codex may ask for permission during a task.",
+  };
+  return <p className="border-l-2 border-warning pl-3 text-sm">{note[field as keyof typeof note]}</p>;
+}
 
 function Change({ delta }: { delta: EditDelta }) {
   if (delta.kind === "hook") return (
@@ -32,7 +47,7 @@ function Change({ delta }: { delta: EditDelta }) {
   );
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <code className="text-xs">{delta.key}</code>
+      <code className="text-xs [overflow-wrap:anywhere]">{delta.key}</code>
       <span>{valueText(delta.before)} → {valueText(delta.after)}</span>
     </div>
   );
@@ -82,7 +97,8 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
                 <Change delta={plan.delta} />
                 <p className="text-xs text-ink-muted">Revision {plan.before.slice(0, 10)} → {plan.after.slice(0, 10)}</p>
               </Card>
-              {plan.layer === "project" && <p>Shared settings may affect teammates. A project local override may still take priority.</p>}
+              {plan.delta.kind === "codex" && <><p>Shared project file. Runtime trust and higher policy may change the result.</p><CodexImpact field={plan.delta.key} value={plan.delta.after} /></>}
+              {plan.layer === "project" && plan.delta.kind !== "codex" && <p>Shared settings may affect teammates. A project local override may still take priority.</p>}
               {plan.delta.kind === "hook" && plan.delta.after && <p className="border-l-2 border-warning pl-3">
                 This command may run automatically in Claude Code. Review the referenced script before saving. The session’s starting directory can differ from this project.
               </p>}
@@ -142,7 +158,7 @@ export function EditSetting({ id, setting, sources }: Props & { setting: Setting
   );
 }
 
-export function Recovery({ id, sources }: Props) {
+export function Recovery({ id, sources, codexRevision }: Props & { codexRevision?: string | null }) {
   const client = useQueryClient();
   const [deleting, setDeleting] = useState<RecoveryCopy>();
   const queryKey = ["agentbase", id, "backups"];
@@ -163,11 +179,11 @@ export function Recovery({ id, sources }: Props) {
         : !copies.data.length && <p className="text-ink-muted">No recovery copies yet.</p>}
       {erase.isError && <p role="alert">{erase.error.message}</p>}
       {copies.data?.map(copy => {
-        const available = sources.find(s => s.layer === copy.layer)?.revision === copy.after;
+        const available = (copy.delta.kind === "codex" ? codexRevision : sources.find(s => s.layer === copy.layer)?.revision) === copy.after;
         return (
           <Card key={copy.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">{layerName[copy.layer]}</span>
+              <span className="font-medium">{copy.delta.kind === "codex" ? "Codex" : "Claude Code"} · {layerName[copy.layer]}</span>
               <span className="text-xs text-ink-muted">{new Date(copy.createdAt).toLocaleString()} · {copy.id.slice(0, 8)}</span>
             </div>
             <Change delta={copy.delta} />

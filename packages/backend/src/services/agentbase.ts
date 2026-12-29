@@ -15,7 +15,7 @@ const MAX_WORKERS = 4;
 let running = 0;
 
 export type ProjectOperation =
-  | { type: "inventory" | "history" | "capture" | "settings" | "hooks" | "backups" }
+  | { type: "inventory" | "history" | "capture" | "settings" | "hooks" | "codexSettings" | "backups" }
   | { type: "activity" }
   | { type: "activityConsent"; enabled: boolean }
   | { type: "purgeActivity"; through: number }
@@ -45,7 +45,7 @@ async function runWorker(input: string): Promise<unknown> {
         shell: false,
         windowsHide: true,
         cwd: home,
-        env: { HOME: home, USERPROFILE: home },
+        env: { HOME: home, USERPROFILE: home, CODEX_HOME: process.env.CODEX_HOME },
         timeout: 15_000,
         killSignal: "SIGKILL",
       });

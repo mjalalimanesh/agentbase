@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom";
+import { CodexSettings } from "@/components/projects/CodexSettings";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Layer, Rule, SettingKey } from "@/lib/agentbase";
@@ -52,6 +54,13 @@ function Rules({ rules }: { rules: Rule[] }) {
 }
 
 export function ProjectSettings({ id }: { id: string }) {
+  const [params, setParams] = useSearchParams();
+  const codex = params.get("runtime") === "codex";
+  const report = useQuery({
+    queryKey: ["agentbase", id, "codex"],
+    queryFn: () => api.codexSettings(id),
+    retry: false,
+  });
   const query = useQuery({
     queryKey: ["agentbase", id, "settings"],
     queryFn: () => api.projectSettings(id),
@@ -68,6 +77,13 @@ export function ProjectSettings({ id }: { id: string }) {
   const layers: Layer[] = ["local", "project", "user"];
   return (
     <div className="space-y-5">
+      <div role="group" aria-label="Settings integration" className="flex gap-2">
+        <Button size="sm" variant={codex ? "secondary" : "primary"} aria-pressed={!codex} onClick={() => setParams({ view: "settings" })}>Claude Code</Button>
+        <Button size="sm" variant={codex ? "primary" : "secondary"} aria-pressed={codex} onClick={() => setParams({ view: "settings", runtime: "codex" })}>Codex</Button>
+      </div>
+      {codex ? report.isError ? <Card role="alert">Codex settings unavailable. <Button variant="secondary" onClick={() => report.refetch()}>Retry Codex</Button></Card>
+        : report.data ? <CodexSettings id={id} report={report.data} /> : <p role="status">Reading Codex settings…</p>
+        : <>
       <div className="space-y-2">
         <h2 className="font-semibold">Claude Code settings</h2>
         <p className="text-sm text-ink-muted max-w-3xl">
@@ -120,8 +136,9 @@ export function ProjectSettings({ id }: { id: string }) {
         ))}
       </Card>
       <Rules rules={sources.flatMap(s => s.rules)} />
+      </>}
       {query.data.editable
-        ? <Recovery id={id} sources={sources} />
+        ? <Recovery id={id} sources={sources} codexRevision={report.data?.sources.find(s => s.layer === "project")?.revision} />
         : <p className="text-sm text-ink-muted">File editing is available on Linux.</p>}
     </div>
   );

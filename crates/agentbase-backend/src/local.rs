@@ -28,6 +28,7 @@ pub fn now_ms() -> Result<u64, LocalError> {
 pub struct Project {
     pub root: PathBuf,
     pub workspace: Workspace,
+    pub codex_home: Option<PathBuf>,
 }
 
 impl Project {
@@ -52,7 +53,11 @@ impl Project {
             && fs::symlink_metadata(git.join("HEAD")).is_ok_and(|m| m.is_file()))
         .then_some(root.as_path());
         let workspace = Workspace::new(&root, worktree);
-        Ok(Self { root, workspace })
+        Ok(Self {
+            root,
+            workspace,
+            codex_home: None,
+        })
     }
 }
 

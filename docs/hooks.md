@@ -1,6 +1,6 @@
 # Hook review
 
-Open a project and select **Hooks**. AgentBase reads the three default [Claude Code settings](settings.md) layers and the default standalone Codex files `~/.codex/hooks.json` and `.codex/hooks.json`. It never invokes a handler, shell, Git, interpreter, plugin or network service during review. Multiple sources may register handlers for the same event. Managed policy, enabled plugins, non-default homes, runtime trust, actual loading and execution remain unknown.
+Open a project and select **Hooks**. AgentBase reads the three default [Claude Code settings](settings.md) layers and the standalone Codex files `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`) and `.codex/hooks.json`. It never invokes a handler, shell, Git, interpreter, plugin or network service during review. Multiple sources may register handlers for the same event. Managed policy, enabled plugins, custom Claude roots, runtime trust, actual loading and execution remain unknown.
 
 ## What the view can explain
 

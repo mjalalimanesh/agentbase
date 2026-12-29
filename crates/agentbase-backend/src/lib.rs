@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod activity;
+pub mod codex;
 pub mod comparison;
 #[cfg(target_os = "linux")]
 pub mod edits;

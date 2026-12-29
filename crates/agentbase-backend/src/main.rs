@@ -47,6 +47,7 @@ enum Operation {
     Inventory {},
     Settings {},
     Hooks {},
+    CodexSettings {},
     #[cfg(target_os = "linux")]
     PreviewEdit {
         edit: Edit,
@@ -112,7 +113,7 @@ impl Error {
 }
 
 fn handle(request: Request) -> Result<Value, Error> {
-    let (root, op) = match request {
+    let (mut root, op) = match request {
         Request::Overview { version: 1, roots } if roots.len() <= 200 => {
             let home = std::env::var_os("HOME")
                 .map(PathBuf::from)
@@ -136,6 +137,7 @@ fn handle(request: Request) -> Result<Value, Error> {
         } => (Project::open(&parent, &project)?, operation),
         _ => return Err(Error::Invalid),
     };
+    root.codex_home = std::env::var_os("CODEX_HOME").map(PathBuf::from);
     if matches!(op, Operation::Inventory {}) {
         return Ok(json!({
             "enabled": true,
@@ -147,6 +149,9 @@ fn handle(request: Request) -> Result<Value, Error> {
         .map(PathBuf::from)
         .ok_or(StoreError::UnsafePath)?;
     match op {
+        Operation::CodexSettings {} => {
+            return Ok(json!(agentbase_backend::codex::inspect(&root, &home)?));
+        }
         Operation::Hooks {} => return Ok(json!(agentbase_backend::hooks::inspect(&root, &home)?)),
         Operation::Settings {} => return Ok(json!(settings::inspect(&root, &home)?)),
         #[cfg(target_os = "linux")]

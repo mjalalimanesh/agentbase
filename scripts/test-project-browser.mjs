@@ -122,6 +122,33 @@ try {
       assert.ok(!(await main.innerText()).includes('PRIVATE_ARGUMENT'));
       await width();
       if (process.platform === 'linux') await exerciseHooks(fixture, page, main, btn, show, screenshot);
+      await btn('Settings').click();
+      await btn('Codex').click();
+      await show('Codex settings');
+      const codex = join(fixture.project, '.codex/config.toml');
+      await put(join(fixture.home, '.codex/config.toml'), 'web_search="disabled"');
+      const config = '# keep this comment\r\nweb_search = "live"\r\n[other]\r\nprivate="PRIVATE_FIELD"\r\n';
+      await put(codex, config);
+      await btn('Re-scan').click();
+      await show(/Shared project · live/);
+      await show('Conflicting declarations');
+      await width();
+      await screenshot('codex-mobile');
+      assert.ok(!(await main.innerText()).includes('PRIVATE_FIELD'));
+      if (process.platform === 'linux') {
+        const dialog = page.getByRole('dialog');
+        const act = name => dialog.getByRole('button', { name, exact: true }).click();
+        await btn('Edit Web search').click();
+        await dialog.getByLabel(/New value/).selectOption('cached');
+        await act('Preview change');
+        await dialog.getByText('live → cached').waitFor();
+        await act('Apply change');
+        await show(/Shared project · cached/);
+        await btn('Preview restore').first().click();
+        await act('Restore file');
+        await show(/Shared project · live/);
+        assert.equal(await readFile(codex,'utf8'), config);
+      }
       await btn('History').click();
 
       if (process.platform !== 'win32') {

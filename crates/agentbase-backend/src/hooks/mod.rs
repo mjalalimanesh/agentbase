@@ -256,10 +256,20 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
         (Runtime::ClaudeCode, Layer::User, Layer::User.path()),
         (Runtime::ClaudeCode, Layer::Project, Layer::Project.path()),
         (Runtime::ClaudeCode, Layer::Local, Layer::Local.path()),
-        (Runtime::Codex, Layer::User, "~/.codex/hooks.json"),
+        (
+            Runtime::Codex,
+            Layer::User,
+            if project.codex_home.is_some() {
+                "$CODEX_HOME/hooks.json"
+            } else {
+                "~/.codex/hooks.json"
+            },
+        ),
         (Runtime::Codex, Layer::Project, ".codex/hooks.json"),
     ] {
-        let file = if let Some(relative) = path.strip_prefix("~/") {
+        let file = if runtime == Runtime::Codex && layer == Layer::User {
+            crate::codex::user_root(project, home).join("hooks.json")
+        } else if let Some(relative) = path.strip_prefix("~/") {
             home.join(relative)
         } else {
             project.root.join(path)

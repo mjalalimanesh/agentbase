@@ -131,11 +131,14 @@ export interface HookSource {
 export interface HooksReport { observedAt: number; sources: HookSource[] }
 
 export type ProjectEdit =
+  | { operation: "codex"; revision: string; key: CodexField; value: CodexValue }
   | { operation: "hook"; layer: EditableLayer; revision: string; change: HookMutation }
   | { operation: "set"; layer: EditableLayer; key: SettingKey; value: boolean }
   | { operation: "restore"; layer: EditableLayer; backup: string };
 
 export type EditDelta = {
+  kind: "codex"; key: CodexField; before: CodexValue; after: CodexValue;
+} | {
   kind: "hook";
   trigger: string;
   matcher: HookMatcher;
@@ -164,4 +167,32 @@ export interface EditPreview extends RevisionChange {
 export interface RecoveryCopy extends RevisionChange {
   id: string;
   createdAt: number;
+}
+
+export type CodexField = "sandbox_mode" | "default_permissions" | "approval_policy" |
+  "web_search" | "sandbox_workspace_write.network_access" | "features.hooks";
+export type CodexValue = "read-only" | "workspace-write" | "danger-full-access" | "on-request" |
+  "never" | "cached" | "live" | "enabled" | "disabled" | "custom-profile" | "granular" | "unsupported";
+export interface CodexReport {
+  observedAt: number;
+  mixedPermissions: boolean;
+  sources: {
+    layer: "user" | "project";
+    path: string;
+    revision: string | null;
+    status: SettingsReport["sources"][number]["status"];
+    values: Partial<Record<CodexField, CodexValue>>;
+    extraRoots: number | null;
+    inlineHooks: boolean;
+    mcpCount: number | null;
+    hasProfiles: boolean;
+  }[];
+  resolutions: {
+    key: CodexField;
+    winner: "user" | "project" | null;
+    value: CodexValue | null;
+    conflict: boolean;
+    incomplete: boolean;
+    editable: boolean;
+  }[];
 }
