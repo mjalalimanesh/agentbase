@@ -1,6 +1,3 @@
-import { readFile, writeFile, mkdir, access } from "node:fs/promises";
-import { join } from "node:path";
-import { homedir } from "node:os";
 import { randomBytes } from "node:crypto";
 import type {
   OAuthClientProvider,
@@ -11,9 +8,6 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-
-const DIR = join(homedir(), ".skillhub");
-const AUTH_FILE = join(DIR, "mcp-auth.json");
 
 export interface McpOAuthState {
   clientInformation?: OAuthClientInformationMixed;
@@ -28,70 +22,30 @@ export interface McpAuthEntry {
   oauth?: McpOAuthState;
 }
 
-type McpAuthStore = Record<string, McpAuthEntry>;
-
-let cache: McpAuthStore | null = null;
-
-async function loadStore(): Promise<McpAuthStore> {
-  if (cache) return cache;
-  try {
-    await access(AUTH_FILE);
-    const raw = await readFile(AUTH_FILE, "utf-8");
-    cache = JSON.parse(raw) as McpAuthStore;
-  } catch {
-    cache = {};
-  }
-  return cache;
-}
-
-async function persist(store: McpAuthStore): Promise<void> {
-  await mkdir(DIR, { recursive: true });
-  await writeFile(AUTH_FILE, JSON.stringify(store, null, 2), {
-    encoding: "utf-8",
-    mode: 0o600,
-  });
-  cache = store;
-}
+// Keep live probe credentials for this host process only. Never load or
+// overwrite a legacy authorization store or expose its values to the browser.
+const entries = new Map<string, McpAuthEntry>();
 
 export async function getMcpAuthEntry(id: string): Promise<McpAuthEntry | undefined> {
-  const store = await loadStore();
-  return store[id];
+  return entries.get(id);
 }
 
 export async function setMcpAuthOverrides(
   id: string,
   overrides: { headers?: Record<string, string>; env?: Record<string, string> }
 ): Promise<McpAuthEntry> {
-  const store = await loadStore();
-  const entry = store[id] ?? {};
-  if (overrides.headers && Object.keys(overrides.headers).length) {
-    entry.headers = overrides.headers;
-  } else {
-    delete entry.headers;
-  }
-  if (overrides.env && Object.keys(overrides.env).length) {
-    entry.env = overrides.env;
-  } else {
-    delete entry.env;
-  }
-  if (!entry.headers && !entry.env && !entry.oauth) {
-    delete store[id];
-  } else {
-    store[id] = entry;
-  }
-  await persist(store);
+  const entry = { ...overrides, oauth: entries.get(id)?.oauth };
+  if (entry.oauth || entry.headers || entry.env) entries.set(id, entry);
+  else entries.delete(id);
   return entry;
 }
 
 export async function clearMcpOAuth(id: string): Promise<void> {
-  const store = await loadStore();
-  const entry = store[id];
-  if (!entry) return;
-  delete entry.oauth;
-  if (!entry.headers && !entry.env && Object.keys(entry).length === 0) {
-    delete store[id];
-  }
-  await persist(store);
+  clearPendingOAuthUrl(id);
+  for (const [state, pending] of stateToServerId) if (pending.id === id) stateToServerId.delete(state);
+  const entry = entries.get(id);
+  if (entry?.headers || entry?.env) delete entry.oauth;
+  else entries.delete(id);
 }
 
 export async function hasMcpOAuthTokens(id: string): Promise<boolean> {
@@ -105,7 +59,7 @@ export function oauthRedirectUrl(): string {
 }
 
 const pendingAuthUrls = new Map<string, string>();
-const stateToServerId = new Map<string, string>();
+const stateToServerId = new Map<string, { id: string; expires: number }>();
 
 export function getPendingOAuthUrl(serverId: string): string | undefined {
   return pendingAuthUrls.get(serverId);
@@ -116,7 +70,9 @@ export function clearPendingOAuthUrl(serverId: string): void {
 }
 
 export function getServerIdForOAuthState(state: string): string | undefined {
-  return stateToServerId.get(state);
+  const pending = stateToServerId.get(state);
+  stateToServerId.delete(state);
+  return pending && pending.expires > Date.now() ? pending.id : undefined;
 }
 
 export class McpOAuthProvider implements OAuthClientProvider {
@@ -132,7 +88,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
   get clientMetadata(): OAuthClientMetadata {
     return {
       redirect_uris: [this.redirect],
-      client_name: "skillhub-local",
+      client_name: "AgentBase",
       token_endpoint_auth_method: "none",
     };
   }
@@ -144,27 +100,24 @@ export class McpOAuthProvider implements OAuthClientProvider {
   private async updateOAuth(
     mutate: (oauth: McpOAuthState) => void
   ): Promise<void> {
-    const store = await loadStore();
-    const entry = store[this.serverId] ?? {};
+    const entry = entries.get(this.serverId) ?? {};
     const oauth = entry.oauth ?? {};
     mutate(oauth);
     entry.oauth = oauth;
-    store[this.serverId] = entry;
-    await persist(store);
+    entries.set(this.serverId, entry);
   }
 
   async state(): Promise<string> {
     const state = randomBytes(16).toString("hex");
-    stateToServerId.set(state, this.serverId);
+    if (stateToServerId.size >= 128) stateToServerId.delete(stateToServerId.keys().next().value!);
+    stateToServerId.set(state, { id: this.serverId, expires: Date.now() + 5 * 60_000 });
     return state;
   }
 
   async clientInformation(): Promise<OAuthClientInformationMixed | undefined> {
     const info = (await this.entry())?.oauth?.clientInformation;
     if (!info) return undefined;
-    // Dynamic client registrations are bound to the redirect URI that was
-    // registered (which includes the backend port). If the server restarted on
-    // a different port, the stored registration is stale — force re-registration.
+    // Dynamic registrations must use the current loopback redirect.
     const redirects = Array.isArray((info as OAuthClientInformationMixed & { redirect_uris?: unknown }).redirect_uris)
       ? (info as { redirect_uris: unknown[] }).redirect_uris.map(String)
       : [];
@@ -189,6 +142,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(url: URL): Promise<void> {
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Unsupported authorization URL");
     pendingAuthUrls.set(this.serverId, url.toString());
   }
 

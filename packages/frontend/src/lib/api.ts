@@ -1,6 +1,6 @@
 import type { Health } from "@/lib/health";
 import type { Activity, ActivityOverview } from "@/lib/activity";
-import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
+import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
@@ -30,7 +30,7 @@ export async function initAuth(): Promise<void> {
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options?.body !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(options?.headers as Record<string, string> | undefined),
   };
   if (authToken) {
@@ -230,33 +230,37 @@ export const api = {
 
   getMcpServers: (agent?: string) => {
     const qs = agent ? `?agent=${encodeURIComponent(agent)}` : "";
-    return request<{ servers: Array<{ id: string; name: string; agentId: string; agentName: string; scope: string; projectId?: string; projectName?: string; sourceFile: string; transport: string; command?: string; args?: string[]; url?: string; type?: string; cwd?: string; env?: Record<string, string>; headers?: Record<string, string>; enabled?: boolean; tools?: { enabled: string[]; disabled: string[] }; raw: Record<string, unknown> }>; total: number }>(`/api/mcp${qs}`);
+    return request<{ servers: McpServer[]; total: number }>(`/api/mcp${qs}`);
   },
 
-  getMcpTools: (id: string) =>
-    request<{ serverId: string; tools: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }>; error?: string; authRequired?: boolean; authorizationUrl?: string }>("/api/mcp/tools", {
+  reviewMcp: (id: string, action: McpReview["action"]) =>
+    request<McpReview>("/api/mcp/review", { method: "POST", body: JSON.stringify({ id, action }) }),
+
+  getMcpTools: ({ server, ticket }: McpReview) =>
+    request<{ serverId: string; origin: "agentbase"; finishedAt: number; tools: Array<{ name: string; description?: string }>; error?: string; authRequired?: boolean }>("/api/mcp/tools", {
       method: "POST",
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id: server.id, ticket, confirm: true }),
     }),
 
   getMcpAuth: (id: string) =>
-    request<{ headers: Record<string, string>; env: Record<string, string>; oauthAuthorized: boolean }>(`/api/mcp/auth/${encodeURIComponent(id)}`),
+    request<{ headerCount: number; envCount: number; oauthAuthorized: boolean }>(`/api/mcp/auth/${encodeURIComponent(id)}`),
 
   setMcpAuth: (id: string, body: { headers?: Record<string, string>; env?: Record<string, string> }) =>
-    request<{ headers: Record<string, string>; env: Record<string, string> }>(`/api/mcp/auth/${encodeURIComponent(id)}`, {
+    request<{ headerCount: number; envCount: number }>(`/api/mcp/auth/${encodeURIComponent(id)}`, {
       method: "PUT",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, confirm: true }),
     }),
 
   clearMcpAuth: (id: string) =>
     request<{ success: boolean }>(`/api/mcp/auth/${encodeURIComponent(id)}`, {
       method: "DELETE",
+      body: JSON.stringify({ confirm: true }),
     }),
 
-  startMcpOAuth: (id: string) =>
+  startMcpOAuth: ({server, ticket}: McpReview) =>
     request<{ authorized: boolean; authorizationUrl?: string; error?: string }>("/api/mcp/oauth/start", {
       method: "POST",
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id: server.id, ticket, confirm: true }),
     }),
 
   getMcpOAuthStatus: (id: string) =>

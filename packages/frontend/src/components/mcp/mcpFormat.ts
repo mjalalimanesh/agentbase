@@ -1,14 +1,7 @@
-const SECRET_KEY = /(token|secret|password|passwd|api[_-]?key|key|credential)/i;
+import type { McpServer } from "@/lib/types";
 
-export function maskEnvValue(key: string, value: string): string {
-  if (SECRET_KEY.test(key)) {
-    return value.length > 8
-      ? `${value.slice(0, 4)}••••${value.slice(-4)}`
-      : "••••••";
-  }
-  return value;
-}
-
-export function envEntryCount(env?: Record<string, string>): number {
-  return env ? Object.keys(env).length : 0;
+export function mcpTarget(server: McpServer) {
+  if (server.transport !== "stdio") return server.origin ?? "Unknown endpoint";
+  const count = server.arguments;
+  return (server.launcher ?? "Unknown command") + " · " + count + " hidden argument" + (count === 1 ? "" : "s");
 }

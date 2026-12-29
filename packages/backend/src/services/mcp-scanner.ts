@@ -1,4 +1,5 @@
-import { readFile, access } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, access, lstat } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import { expandHome } from "./scanner.js";
@@ -270,6 +271,8 @@ async function parseConfigFile(
   filePath: string,
   format: FileFormat
 ): Promise<Record<string, unknown>> {
+  const metadata = await lstat(filePath);
+  if (!metadata.isFile() || metadata.size > 1024 * 1024) throw new Error("Unsupported MCP source");
   const raw = await readFile(filePath, "utf-8");
   if (format === "toml") {
     return parseToml(raw) as unknown as Record<string, unknown>;
@@ -348,13 +351,10 @@ function extractEntry(
   else if (typeof entry.enabled === "boolean") enabled = entry.enabled;
 
   return {
-    id: [
-      ctx.agentId,
-      ctx.scope,
-      ctx.project?.id,
-      basename(ctx.sourceFile),
-      name,
-    ].filter(Boolean).join("::"),
+    // Stored authorization and pending reviews belong to this exact target.
+    id: createHash("sha256").update(JSON.stringify([
+      ctx.agentId, ctx.scope, ctx.project?.path, ctx.sourceFile, name, entry,
+    ], (_key, value) => typeof value === "bigint" ? value.toString() : value)).digest("hex"),
     name,
     agentId: ctx.agentId,
     agentName: ctx.agentName,
@@ -455,20 +455,8 @@ async function extractFromFile(
         const projServers = (projConfig as Record<string, unknown>).mcpServers;
         if (!projServers || typeof projServers !== "object") continue;
 
-        const normalized = projectPath.replace(/[\\/]+$/, "").toLowerCase();
-        const matched =
-          projects.find((p) => p.path.replace(/[\\/]+$/, "").toLowerCase() === normalized) ??
-          projects.find(
-            (p) =>
-              normalized.endsWith(p.path.replace(/[\\/]+$/, "").toLowerCase()) ||
-              p.path.replace(/[\\/]+$/, "").toLowerCase().endsWith(normalized)
-          );
-
-        const matchedProject: ProjectRoot = matched ?? {
-          id: `claude-json::${projectPath}`,
-          name: projectPath.split(/[\\/]/).filter(Boolean).pop() ?? projectPath,
-          path: projectPath,
-        };
+        const matchedProject = projects.find(p => p.path === projectPath);
+        if (!matchedProject) continue;
 
         collectServers(
           projServers,

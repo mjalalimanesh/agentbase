@@ -33,7 +33,7 @@ Security indicates tested [configuration health checks](health.md) on selected C
 
 <!-- fixture-matrix -->
 
-**Ask** indicates the existing client can request a live tool list for compatible declarations. A local command may run with inherited environment variables, or a remote endpoint may receive a request. Only choose Fetch tools or authorize a server you trust. None of the live transports were exercised against a real service. A dash means no tested integration for that signal. Application WebSocket events report SkillHub operations.
+**Ask** indicates that compatible declarations can be reviewed for [live MCP discovery](mcp.md). This requires a separate, expiring confirmation for each tool query or authorization. The SDK and transports are mocked in tests. A dash means no tested integration for that signal. Application WebSocket events report SkillHub operations.
 
 ## What was exercised
 

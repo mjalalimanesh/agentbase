@@ -89,7 +89,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 - [x] **1.42** Flag exposed credential patterns, insecure MCP settings, executable hook changes and expanded permissions. Ensure values never appear in findings, logs or exports.
   - [Classification and history tests](../crates/agentbase-backend/tests/health.rs) cover inline values, remote cleartext, changed commands and scripts and potential permission expansions. The [authenticated API](../scripts/test-agentbase.mjs) and browser keep fixture values out of results. No raw finding export is enabled.
 - [ ] **1.43** Record skill and plugin source, pinned revision, dependencies and integrity evidence. Distinguish a missing origin from a confirmed mismatch.
-- [ ] **1.44** Separate passive inspection from live queries. Test that scans and previews never launch a process or contact a server. Require consent for active MCP discovery and identify AgentBase-originated activity.
+- [x] **1.44** Separate passive inspection from live queries. Test that scans and previews never launch a process or contact a server. Require consent for active MCP discovery and identify AgentBase-originated activity.
+  - [Authenticated host and SDK tests](../scripts/test-mcp.mjs) and [mobile checks](../scripts/test-mcp-browser.mjs) verify silent passive scans and previews, single-use consent, changed targets, AgentBase attribution and independent OAuth. [Live connections](mcp.md) are mocked. Windows command transport is disabled.
 - [ ] **Exit 1** In a seeded project, explain an effective permission, locate its source, preview a change and restore it. Report discovery and diagnosis times. Pass every supported rollback fixture.
 
 ## Phase 2 — Reusable configurations and portability

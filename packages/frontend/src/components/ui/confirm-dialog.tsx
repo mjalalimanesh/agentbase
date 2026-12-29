@@ -33,12 +33,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] bg-surface border-line max-w-md">
-        <DialogHeader>
+      <DialogContent className="w-[calc(100vw-2rem)] bg-surface border-line max-w-md max-h-[90dvh] overflow-y-auto space-y-5">
+        <DialogHeader className="space-y-3 pr-4">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:space-x-0">
           <DialogClose asChild>
             <Button variant="secondary">Cancel</Button>
           </DialogClose>

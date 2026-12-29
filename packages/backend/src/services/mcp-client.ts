@@ -14,12 +14,10 @@ import {
 } from "./mcp-auth.js";
 
 const LIST_TIMEOUT_MS = 20000;
-const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export interface McpToolInfo {
   name: string;
   description?: string;
-  inputSchema?: Record<string, unknown>;
 }
 
 export interface McpToolsResult {
@@ -34,33 +32,6 @@ export interface McpOAuthStartResult {
   authorized: boolean;
   authorizationUrl?: string;
   error?: string;
-}
-
-export interface McpAuthOverrides {
-  headers?: Record<string, string>;
-  env?: Record<string, string>;
-}
-
-// On Windows, commands like `npx`/`npm` are .cmd shims and cannot be spawned
-// directly; route them through cmd.exe.
-function stdioParams(server: McpServer): { command: string; args: string[] } {
-  const command = server.command ?? "";
-  const args = server.args ?? [];
-  if (process.platform === "win32") {
-    const base = command.toLowerCase();
-    const isShim =
-      !/[\\/]/.test(command) &&
-      !base.endsWith(".exe") &&
-      !base.endsWith(".cmd") &&
-      !base.endsWith(".bat");
-    if (isShim) {
-      return {
-        command: process.env.ComSpec ?? "cmd.exe",
-        args: ["/d", "/s", "/c", command, ...args],
-      };
-    }
-  }
-  return { command, args };
 }
 
 function mergeOverrides(
@@ -79,16 +50,12 @@ interface BuildTransportOptions {
 
 function buildTransport(server: McpServer, opts: BuildTransportOptions): Transport {
   if (server.transport === "stdio") {
-    const { command, args } = stdioParams(server);
-    const env: Record<string, string> = {};
-    for (const [key, value] of Object.entries(process.env)) {
-      if (value !== undefined) env[key] = value;
-    }
-    Object.assign(env, server.env ?? {}, opts.env ?? {});
+    if (!server.command || process.platform === "win32") throw new Error("Unsupported MCP command");
+    // Keep the SDK's small default environment plus explicitly configured names.
     return new StdioClientTransport({
-      command,
-      args,
-      env,
+      command: server.command,
+      args: server.args ?? [],
+      env: opts.env,
       cwd: server.cwd ?? server.projectRoot ?? expandHome("~"),
       stderr: "ignore",
     });
@@ -97,8 +64,8 @@ function buildTransport(server: McpServer, opts: BuildTransportOptions): Transpo
   if ((server.transport === "http" || server.transport === "sse") && server.url) {
     const url = new URL(server.url);
     const requestInit = opts.headers
-      ? { headers: opts.headers }
-      : undefined;
+      ? { headers: opts.headers, redirect: "error" as const }
+      : { redirect: "error" as const };
     const authProvider = opts.authProvider;
     if (server.transport === "http") {
       return new StreamableHTTPClientTransport(url, { requestInit, authProvider });
@@ -113,33 +80,26 @@ function buildTransport(server: McpServer, opts: BuildTransportOptions): Transpo
   );
 }
 
-async function resolveAuth(server: McpServer, overrides?: McpAuthOverrides) {
+async function resolveAuth(server: McpServer) {
   const stored = await getMcpAuthEntry(server.id);
-  const headers = mergeOverrides(
-    mergeOverrides(server.headers, stored?.headers),
-    overrides?.headers
-  );
-  const env = mergeOverrides(
-    mergeOverrides(server.env, stored?.env),
-    overrides?.env
-  );
-  return { headers, env };
+  return {
+    headers: mergeOverrides(server.headers, stored?.headers),
+    env: mergeOverrides(server.env, stored?.env),
+    authorized: !!stored?.oauth?.tokens?.access_token,
+  };
 }
 
-async function connectAndList(
-  server: McpServer,
-  overrides?: McpAuthOverrides
-): Promise<McpToolsResult> {
-  const client = new Client({ name: "skillhub-local", version: "0.1.0" });
+export async function listMcpServerTools(server: McpServer): Promise<McpToolsResult> {
+  const client = new Client({ name: "agentbase", version: "0.1.0" });
   let transport: Transport;
 
-  const { headers, env } = await resolveAuth(server, overrides);
+  const { headers, env, authorized } = await resolveAuth(server);
 
   if (server.transport === "http" || server.transport === "sse") {
     clearPendingOAuthUrl(server.id);
     transport = buildTransport(server, {
       headers,
-      authProvider: createOAuthProvider(server.id),
+      authProvider: authorized ? createOAuthProvider(server.id) : undefined,
     });
   } else {
     transport = buildTransport(server, { headers, env });
@@ -154,52 +114,30 @@ async function connectAndList(
     const result = await client.listTools();
     return {
       serverId: server.id,
-      tools: result.tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema as Record<string, unknown> | undefined,
+      tools: result.tools.slice(0, 500).map((t) => ({
+        name: t.name.slice(0, 160),
+        description: t.description?.slice(0, 1024),
       })),
     };
   } catch (err) {
     const authorizationUrl = getPendingOAuthUrl(server.id);
-    if (err instanceof UnauthorizedError && authorizationUrl) {
+    clearPendingOAuthUrl(server.id);
+    if (err instanceof UnauthorizedError || authorizationUrl || (err && typeof err === "object" && "code" in err && err.code === 401)) {
       return {
         serverId: server.id,
         tools: [],
         authRequired: true,
-        authorizationUrl,
       };
     }
     return {
       serverId: server.id,
       tools: [],
-      error: err instanceof Error ? err.message : String(err),
+      error: "AgentBase could not complete the MCP request. Verify the server and authorization.",
     };
   } finally {
     clearTimeout(timeout);
     await client.close().catch(() => {});
   }
-}
-
-const cache = new Map<string, { at: number; result: McpToolsResult }>();
-
-export async function listMcpServerTools(
-  server: McpServer,
-  overrides?: McpAuthOverrides
-): Promise<McpToolsResult> {
-  const hasOverrides =
-    overrides && (overrides.headers || overrides.env) ? true : false;
-  const hit = cache.get(server.id);
-  if (hit && !hasOverrides && Date.now() - hit.at < CACHE_TTL_MS) return hit.result;
-
-  const result = await connectAndList(server, overrides);
-
-  // Never cache results that still need authentication — the user may finish
-  // the OAuth flow and retry within the TTL window.
-  if (!hasOverrides && !result.authRequired) {
-    cache.set(server.id, { at: Date.now(), result });
-  }
-  return result;
 }
 
 export async function startMcpOAuth(server: McpServer): Promise<McpOAuthStartResult> {
@@ -210,7 +148,7 @@ export async function startMcpOAuth(server: McpServer): Promise<McpOAuthStartRes
     return { authorized: false, error: "Server has no URL" };
   }
 
-  const client = new Client({ name: "skillhub-local", version: "0.1.0" });
+  const client = new Client({ name: "agentbase", version: "0.1.0" });
   clearPendingOAuthUrl(server.id);
   const transport = buildTransport(server, {
     headers: (await resolveAuth(server)).headers,
@@ -224,14 +162,14 @@ export async function startMcpOAuth(server: McpServer): Promise<McpOAuthStartRes
   try {
     await client.connect(transport);
     return { authorized: true };
-  } catch (err) {
+  } catch {
     const authorizationUrl = getPendingOAuthUrl(server.id);
     if (authorizationUrl) {
       return { authorized: false, authorizationUrl };
     }
     return {
       authorized: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: "AgentBase could not complete the MCP request. Verify the server and authorization.",
     };
   } finally {
     clearTimeout(timeout);
@@ -253,12 +191,12 @@ export async function finishMcpOAuth(
       authorizationCode,
     });
     clearPendingOAuthUrl(server.id);
-    cache.delete(server.id);
+
     return { success: true };
-  } catch (err) {
+  } catch {
     return {
       success: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: "AgentBase could not complete the MCP request. Verify the server and authorization.",
     };
   }
 }

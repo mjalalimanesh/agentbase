@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { AgentBaseError, activityOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
 
-const loopback = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "::ffff:127.0.0.1"]);
+import { requireLocal } from "../services/local-access.js";
+
 const path = "/api/agentbase/projects/:id";
 type ProjectRequest = FastifyRequest<{ Params: { id: string } }>;
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
@@ -20,18 +21,7 @@ async function run(request: ProjectRequest, reply: FastifyReply, operation: Proj
 export default async function agentbaseRoutes(app: FastifyInstance) {
   // This plugin inherits the existing Host and x-skillhub-token checks. New
   // endpoints remain local even when the legacy server is explicitly shared.
-  app.addHook("onRequest", async (request, reply) => {
-    reply.header("Cache-Control", "no-store");
-    const bind = (process.env.HOST || "127.0.0.1").trim().toLowerCase();
-    if (!loopback.has(bind) || !loopback.has(request.ip)) {
-      return reply.code(403).send({ error: "Local access required" });
-    }
-    const origin = request.headers.origin;
-    if (origin && ![`http://${request.headers.host}`, `https://${request.headers.host}`,
-      "http://localhost:5173", "http://127.0.0.1:5173"].includes(origin)) {
-      return reply.code(403).send({ error: "Invalid origin" });
-    }
-  });
+  app.addHook("onRequest", requireLocal);
 
   app.get("/api/agentbase/activity", async (_req, reply) => {
     try { return await activityOverview(); }

@@ -125,19 +125,25 @@ export interface McpServer {
   scope: string;
   projectId?: string;
   projectName?: string;
-  projectRoot?: string;
   sourceFile: string;
   transport: string;
-  command?: string;
-  args?: string[];
-  url?: string;
-  type?: string;
-  cwd?: string;
-  env?: Record<string, string>;
-  headers?: Record<string, string>;
   enabled?: boolean;
+  origin?: string;
+  launcher?: string;
+  arguments: number;
+  customDirectory: boolean;
+  environment: number;
+  headers: number;
   tools?: { enabled: string[]; disabled: string[] };
-  raw: Record<string, unknown>;
+}
+
+export interface McpReview {
+  server: McpServer;
+  ticket: string;
+  expires: number;
+  action: "authorize" | "tools";
+  overrides: number;
+  oauth: boolean;
 }
 
 export interface SkillOverlapGroup {

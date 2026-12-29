@@ -32,3 +32,25 @@ childProcess.spawn = (file, args, options) => {
 };
 for (const name of ['exec', 'execSync', 'execFile', 'execFileSync', 'spawnSync', 'fork']) childProcess[name] = deny;
 syncBuiltinESMExports();
+
+// The integration tests exercise the SDK boundary without launching a server.
+if (process.env.AGENTBASE_MOCK_MCP === '1') {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  Client.prototype.connect = async function (transport) {
+    if (this._clientInfo.name !== 'agentbase') return deny();
+    const local = transport._serverParams;
+    if (local) {
+      if (local.command !== 'fixture-never-run' || local.env?.PRIVATE_PARENT || local.env?.FIXTURE !== 'PRIVATE_ENV') return deny();
+      record('agentbase-stdio');
+    } else {
+      if (transport._url?.hostname !== 'example.invalid') return deny();
+      record('agentbase-http');
+      if (transport._url.pathname === '/failure') throw new Error('PRIVATE_ERROR');
+    }
+  };
+  Client.prototype.listTools = async () => {
+    record('list-tools');
+    return { tools: [{ name: 'fixture-tool', description: 'Synthetic entry', inputSchema: { example: 'PRIVATE_EXAMPLE' } }] };
+  };
+  Client.prototype.close = async () => {};
+}

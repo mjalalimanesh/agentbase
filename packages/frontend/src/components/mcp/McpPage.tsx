@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Terminal, Globe, Search } from "lucide-react";
-import type { McpServer } from "@/lib/types";
+import { mcpTarget } from "@/components/mcp/mcpFormat";
 
 const transportLabels: Record<string, string> = {
   stdio: "stdio",
@@ -43,7 +43,7 @@ export default function McpPage() {
   const query = search.trim().toLowerCase();
   const filtered = query
     ? servers.filter((s) =>
-        [s.name, s.agentName, s.command, s.url, s.sourceFile, ...(s.args ?? [])]
+        [s.name, s.agentName, s.launcher, s.origin, s.sourceFile]
           .filter(Boolean)
           .some((v) => v!.toLowerCase().includes(query))
       )
@@ -53,9 +53,9 @@ export default function McpPage() {
     <div className="space-y-6">
       <PageHeader
         title="MCP Servers"
-        description="Model Context Protocol servers detected in your agents' configs."
+        description="Configured declarations only. Live checks require a separate review."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search
                 size={14}
@@ -136,9 +136,7 @@ export default function McpPage() {
                       )}
                     </div>
                     <div className="text-xs text-ink-dim mt-1 font-mono truncate">
-                      {server.transport === "stdio"
-                        ? `${server.command ?? ""}${server.args?.length ? ` ${server.args.join(" ")}` : ""}`
-                        : server.url ?? server.sourceFile}
+                      {mcpTarget(server)}
                     </div>
                     <div className="text-[11px] text-ink-dim mt-0.5 truncate">
                       {server.sourceFile}
