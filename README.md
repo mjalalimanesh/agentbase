@@ -16,7 +16,19 @@ AgentBase is the next step for SkillHub Local. The goal is to connect what codin
 | 3 · Observability and security | Follow sessions, investigate failures and review evidence for risks |
 | 4 · Multi-agent systems | Trace delegation and diagnose workflows across runtimes |
 
-**Current status.** Phase 0 is the working SkillHub Local app below. The new [Rust backend library](crates/agentbase-backend/src/lib.rs) begins with the distinction between shared resources, configuration, installation and live sessions. Run `cargo test --workspace --locked` with Rust 2024 edition support. The npm CLI still runs the TypeScript backend. The four phases describe planned features.
+**Current status.** SkillHub Local remains the default CLI. The [opt-in Rust preview](docs/rust-backend.md) adds project skill sources, scan gaps and local snapshot comparisons to the existing React project page. The [delivery checklist](docs/plan.md) distinguishes verified work from future features.
+
+### Try the AgentBase preview
+
+Use Node 22 and stable Rust with edition 2024 support on Linux. From the source checkout run the following commands.
+
+```sh
+npm ci
+cargo build --workspace --locked
+AGENTBASE_BIN="$PWD/target/debug/agentbase-backend" npm run dev
+```
+
+Open Projects, select a project, then choose **Skill sources** or **History**. A scan does not start an agent or save a snapshot. To check what changed, save a snapshot and compare it with current files. Stop the server and omit AGENTBASE_BIN to return to the original views. The published CLI distribution is unchanged.
 
 ## SkillHub Local
 

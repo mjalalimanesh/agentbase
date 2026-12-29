@@ -36,9 +36,12 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
   - [Parity test](../scripts/test-inventory.mjs) matched 42 attributions for 10 files on Linux. [Differences and limits](rust-backend.md#compatibility) include tighter symlink boundaries and explicit gaps.
 - [x] **1.04** Select storage and transport after testing local queries, retention and restart recovery. Document schema migrations, workspace boundaries, API authentication and how to revert to Fastify.
   - [SQLite and pipe decision](rust-backend.md#local-storage-decision) verified by [history tests](../crates/agentbase-backend/tests/history.rs) and [local restart checks](../scripts/test-agentbase.mjs).
-- [ ] **1.05** Serve the first Rust inventory through an authenticated local API. Display it in the existing React project view. Test unauthorized requests, token handling, unavailable backends and the fallback path.
-- [ ] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.
+- [x] **1.05** Serve the first Rust inventory through an authenticated local API. Display it in the existing React project view. Test unauthorized requests, token handling, unavailable backends and the fallback path.
+  - [HTTP tests](../scripts/test-agentbase.mjs) and [production project workflow](../scripts/test-project-browser.mjs) passed with disabled, unavailable and working workers on Linux.
+- [x] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.
+  - [Skill history](../crates/agentbase-backend/src/history.rs) contains only private metadata. [Storage tests](../crates/agentbase-backend/tests/history.rs) check omission before storage, purge, retention and restart. No recovery bytes enter SQLite.
 - [ ] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.
+  - Skill changes, possible moves and affected consumers pass [snapshot comparisons](../crates/agentbase-backend/tests/history.rs) and the project workflow. Permission rule expansion is still open.
 - [ ] **1.08** Implement one reversible edit. Require trusted paths, diff preview, concurrent-change detection, protected backup and safe replacement. Test interrupted writes, symlink changes, rollback and edits made after backup.
 
 ### Early runtime experiment for Phase 3

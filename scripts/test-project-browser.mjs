@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { bundle, isolatedHome, seedSkills } from './lib/fixtures.mjs';
+import { withCli } from './lib/cli-fixture.mjs';
+import { binary } from './lib/worker.mjs';
+
+const browser = await chromium.launch();
+try {
+  await isolatedHome(async fixture => {
+    await withCli(fixture, async ({ base, request }) => {
+      const [{ id }] = (await request('/api/projects')).projects;
+      const page = await browser.newPage({ baseURL: base, viewport: { width: 1360, height: 900 } });
+      page.setDefaultTimeout(8000);
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.name));
+      await page.route('**/*', route => new URL(route.request().url()).origin === base
+        ? route.continue() : route.abort());
+      const main = page.getByRole('main');
+      const btn = name => main.getByRole('button', { name, exact: true });
+      const show = text => main.getByText(text).first().waitFor();
+      const width = async () => assert.ok(await page.evaluate(() =>
+        document.documentElement.scrollWidth <= window.innerWidth), 'unexpected horizontal overflow');
+      const screenshot = async name => {
+        if (process.env.AGENTBASE_SCREENSHOTS) {
+          await page.screenshot({ path: join(process.env.AGENTBASE_SCREENSHOTS, name + '.png') });
+        }
+      };
+
+      const inventory = '**/api/agentbase/projects/*/inventory';
+      await page.route(inventory, route => route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
+      await page.goto('/projects/' + id);
+      await show(/AgentBase inventory unavailable/);
+      await show(/No project-scoped skills/);
+      await page.unroute(inventory);
+      let finish;
+      const pending = new Promise(resolve => { finish = resolve; });
+      await page.route(inventory, async route => { await pending; await route.continue(); });
+      await btn('Retry inventory').click();
+      await show(/Checking project sources/);
+      finish();
+      await btn('Skill sources').click();
+      await show('No project skill files found.');
+      await show(/Worktree unknown/);
+      await seedSkills(fixture);
+      await btn('Re-scan').click();
+      await show('2 scan gaps');
+      await show(/10 distinct skill files/);
+      await main.locator('summary').filter({ hasText: '2 scan gaps' }).click();
+      await show('Broken link');
+      await show('Invalid or unsupported metadata');
+      await main.locator('summary').filter({ hasText: '.agents/skills/example/SKILL.md' }).click();
+      await show('Scripts folder');
+      await screenshot('sources');
+      const search = main.getByLabel('Filter sources');
+      await search.fill('No result');
+      await show('No matching sources.');
+      await search.fill('Codex');
+      await show('.agents/skills/example/SKILL.md');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await width();
+      await screenshot('sources-mobile');
+      await btn('History').click();
+
+      if (process.platform !== 'win32') {
+        await show(/No snapshots yet/);
+        await btn('Save snapshot').click();
+        await show('Saved snapshot #1.');
+        await btn('Compare').click();
+        await show('No changes observed.');
+        await bundle(join(fixture.project, '.pi/skills/example'), 'Changed outside the app');
+        await btn('Compare').click();
+        await show('Content changed');
+        await show(/Affected agents · codex, opencode, pi/);
+        await width();
+        await screenshot('history-mobile');
+        await page.setViewportSize({ width: 1360, height: 900 });
+        await btn('Save snapshot').click();
+        await show('Saved snapshot #2.');
+        await main.getByLabel('Baseline').selectOption('1');
+        await main.getByLabel('Compare with').selectOption('2');
+        await btn('Compare').click();
+        await show('Content changed');
+        await screenshot('history');
+        await btn('Delete history').click();
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await show(/2 saved/);
+        await btn('Delete history').click();
+        await page.getByRole('button', { name: 'Delete snapshots' }).click();
+        await show(/No snapshots yet/);
+        await page.reload();
+        await show(/No snapshots yet/);
+      } else {
+        await show(/Private history is unavailable/);
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }, { AGENTBASE_BIN: binary });
+  });
+  console.log('Project inventory, fallback, gaps, external changes and history browser checks passed.');
+} finally {
+  await browser.close();
+}

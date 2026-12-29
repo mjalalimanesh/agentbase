@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import type { Comparison, Inventory, ResourceRef, Snapshot } from "@/lib/agentbase";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+
+const format = (time: number) => new Date(time).toLocaleString();
+const shortTime = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+const labels = {
+  newlyObserved: "Newly observed",
+  noLongerObserved: "No longer observed",
+  possibleMove: "Possible move",
+  contentChanged: "Content changed",
+  consumersChanged: "Agent paths changed",
+  layoutChanged: "Folders changed",
+};
+
+function Differences({ comparison, scan }: { comparison: Comparison; scan: Inventory }) {
+  const byId = new Map(scan.skills.map(s => [s.resource.id, s.resource.source]));
+  const reference = (item: ResourceRef) => (
+    <code className="text-xs text-ink-muted [overflow-wrap:anywhere]">
+      {byId.get(item.id) ?? `Source ${item.id.slice(0, 12)}`} · {item.revision.slice(0, 12)}
+    </code>
+  );
+  return (
+    <section className="space-y-3" aria-live="polite">
+      <h3 className="text-sm font-medium">{format(comparison.beforeAt)} → {format(comparison.afterAt)}</h3>
+      {comparison.incomplete && (
+        <p className="border-l-2 border-warning pl-3 text-sm text-ink-muted">Coverage is incomplete. A missing file may have been skipped during a scan.</p>
+      )}
+      {!comparison.changes.length && <p className="text-sm text-ink-muted">No changes observed.</p>}
+      {comparison.changes.map((c, index) => (
+        <Card key={index} className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="font-medium text-sm">{labels[c.kind]}</h4>
+            {c.scriptsAdded && <Badge variant="warning">Scripts folder added</Badge>}
+            {c.newConsumers.length > 0 && <Badge variant="warning">Review wider access</Badge>}
+          </div>
+          <div className="grid gap-1">
+            {c.before && <div className="text-xs">Before · {reference(c.before)}</div>}
+            {c.after && <div className="text-xs">After · {reference(c.after)}</div>}
+          </div>
+          {c.kind === "possibleMove" && <p className="text-xs text-ink-muted">The files had matching content. A rename is unconfirmed.</p>}
+          <p className="text-xs text-ink-muted">Affected agents · {c.affected.join(", ")}</p>
+          {!!c.newConsumers.length && <p className="text-xs text-ink-muted">New path matches · {c.newConsumers.join(", ")}</p>}
+        </Card>
+      ))}
+    </section>
+  );
+}
+
+function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapshots: Snapshot[] }) {
+  const [from, setFrom] = useState(snapshots[0].id);
+  const [to, setTo] = useState<number>();
+  const compare = useMutation({ mutationFn: () => api.compareSnapshots(id, from, to) });
+  const selector = (label: string, value: number | undefined, onChange: (n: number) => void) => (
+    <label className="space-y-1 min-w-0 text-sm text-ink-muted">
+      {label}
+      <select className="mt-2 w-full rounded-lg bg-base border border-line p-2 text-sm text-ink"
+        disabled={compare.isPending} value={value ?? 0}
+        onChange={event => { compare.reset(); onChange(Number(event.target.value)); }}>
+        {label === "Compare with" && <option value={0}>Current files</option>}
+        {snapshots.map(s => (
+          <option key={s.id} value={s.id}>#{s.id} · {shortTime(s.observedAt)}{s.incomplete ? " · partial" : ""}</option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <Card className="grid gap-4 items-end lg:grid-cols-[1fr_1fr_auto]">
+        {selector("Baseline", from, setFrom)}
+        {selector("Compare with", to, n => setTo(n || undefined))}
+        <Button variant="secondary" disabled={compare.isPending || from === to} onClick={() => compare.mutate()}>
+          <GitCompareArrows size={15} />{compare.isPending ? "Comparing…" : "Compare"}
+        </Button>
+      </Card>
+      {compare.isError && <p role="alert" className="text-sm text-danger">{compare.error.message}</p>}
+      {compare.data && <Differences comparison={compare.data} scan={scan} />}
+    </>
+  );
+}
+
+export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
+  const queryClient = useQueryClient();
+  const queryKey = ["agentbase", id, "history"];
+  const [through, setThrough] = useState<number | null>(null);
+  const history = useQuery({ queryKey, queryFn: () => api.projectHistory(id), retry: false });
+  const capture = useMutation({
+    mutationFn: () => api.captureSnapshot(id),
+    onSuccess: async ({ inventory }) => {
+      queryClient.setQueryData(["agentbase", id, "inventory"], { enabled: true, inventory, historySupported: true });
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const erase = useMutation({
+    mutationFn: (last: number) => api.purgeSnapshots(id, last),
+    onSuccess: async () => {
+      setThrough(null);
+      capture.reset();
+      await queryClient.invalidateQueries({ queryKey });
+    },
+    onError: () => setThrough(null),
+  });
+  const snapshots = history.data ?? [];
+  const busy = capture.isPending || erase.isPending || history.isFetching;
+  const failure = history.error ?? capture.error ?? erase.error;
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold">Skill history</h2>
+        <Button variant="secondary" size="sm" disabled={busy || history.isError}
+          onClick={() => { erase.reset(); capture.mutate(); }}>
+          <Camera size={15} />{capture.isPending ? "Saving…" : "Save snapshot"}
+        </Button>
+      </div>
+      <p className="max-w-3xl text-sm text-ink-muted">
+        Save project skill revisions, agent matches and scan gaps locally. File names and contents stay out of history.
+        Only current paths can be shown. Up to 50 snapshots are kept for 30 days, with cleanup when history is used.
+      </p>
+      {history.isLoading && <p role="status" className="text-sm text-ink-muted">Loading history…</p>}
+      {failure && <p role="alert" className="text-sm text-danger">
+        {failure.message}{" "}
+        {history.isError && <button className="underline" onClick={() => history.refetch()}>Retry history</button>}
+      </p>}
+      {capture.isSuccess && <p className="text-sm text-success" role="status">Saved snapshot #{capture.data.snapshot.id}.</p>}
+      {erase.isSuccess && <p className="text-sm text-ink-muted" role="status">Deleted {erase.data.deleted} snapshot{erase.data.deleted === 1 ? "" : "s"}.</p>}
+      {history.isSuccess && (!snapshots.length
+        ? <Card className="text-sm text-ink-muted">No snapshots yet. Save one to compare it with a later scan.</Card>
+        : <>
+          <Compare key={snapshots.map(s => s.id).join("-") + scan.observedAt} id={id} scan={scan} snapshots={snapshots} />
+          <div className="flex flex-wrap gap-3 justify-between items-center">
+            <span className="text-xs text-ink-muted">{snapshots.length} saved · Last capture {format(snapshots[0].observedAt)}</span>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setThrough(snapshots[0].id)}>
+              <Trash2 size={14} />Delete history
+            </Button>
+          </div>
+        </>
+      )}
+      <ConfirmDialog open={through !== null} onOpenChange={open => { if (!open && !erase.isPending) setThrough(null); }}
+        title="Delete saved skill history?" description={`Delete this project’s snapshots through #${through}. This cannot be undone. Project files remain unchanged.`}
+        confirmLabel="Delete snapshots" loading={erase.isPending}
+        onConfirm={() => { if (through !== null) erase.mutate(through); }} />
+    </section>
+  );
+}

@@ -1,6 +1,11 @@
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
+import type { Comparison, Inventory, InventoryResult, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
+
+function projectEndpoint(project: string, suffix: string) {
+  return `/api/agentbase/projects/${encodeURIComponent(project)}/${suffix}`;
+}
 
 let authToken: string | null = null;
 
@@ -47,6 +52,23 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  projectInventory: (project: string) =>
+    request<InventoryResult>(projectEndpoint(project, "inventory")),
+  projectHistory: (project: string) =>
+    request<Snapshot[]>(projectEndpoint(project, "history")),
+  captureSnapshot: (project: string) =>
+    request<{ snapshot: Snapshot; inventory: Inventory }>(projectEndpoint(project, "history"), {
+      method: "POST", body: JSON.stringify({ capture: true }),
+    }),
+  compareSnapshots: (project: string, from: number, to?: number) =>
+    request<Comparison>(projectEndpoint(project, "history/compare"), {
+      method: "POST", body: JSON.stringify({ from, to }),
+    }),
+  purgeSnapshots: (project: string, through: number) =>
+    request<{ deleted: number }>(projectEndpoint(project, "history"), {
+      method: "DELETE", body: JSON.stringify({ confirm: true, through }),
+    }),
+
   health: () => request<{ status: string }>("/api/health"),
 
   getAgents: () =>

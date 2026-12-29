@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "@/lib/api";
+import { ProjectEvidence } from "@/components/projects/ProjectEvidence";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -122,6 +123,7 @@ export default function ProjectDetailPage() {
     decodedId;
 
   const rescan = () => {
+    queryClient.invalidateQueries({ queryKey: ["agentbase", decodedId] });
     queryClient.invalidateQueries({ queryKey: ["projects"] });
     queryClient.invalidateQueries({ queryKey: ["skills"] });
     queryClient.invalidateQueries({ queryKey: ["memories"] });
@@ -162,7 +164,7 @@ export default function ProjectDetailPage() {
           </p>
         </div>
       ) : (
-        <>
+        <ProjectEvidence id={project?.id}>
           {skillRows.size > 0 && (
             <CollapsibleSection icon={<Package size={13} />} title="Skills" count={skillRows.size} defaultOpen={onlyOneSection}>
               {[...skillRows.values()].map((row) => (
@@ -171,8 +173,8 @@ export default function ProjectDetailPage() {
                   to={`/skills/${encodeURIComponent(row.name)}?project=${encodeURIComponent(decodedId)}`}
                   className="block"
                 >
-                  <Card className="flex items-center justify-between px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Card className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
+                    <div className="flex items-center gap-3 flex-1 min-w-36">
                       {row.hasPlugin ? (
                         <Puzzle size={16} className="text-purple-500 shrink-0" />
                       ) : (
@@ -185,7 +187,7 @@ export default function ProjectDetailPage() {
                         <div className="text-xs text-ink-dim truncate">{row.path}</div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 ml-3 shrink-0 flex-wrap justify-end">
+                    <div className="flex items-center gap-1.5 max-w-full flex-wrap sm:justify-end">
                       {row.agentIds.map((id) => (
                         <Badge key={id} variant="default">{id}</Badge>
                       ))}
@@ -204,8 +206,8 @@ export default function ProjectDetailPage() {
                   to={`/instructions/${encodeURIComponent(i.id)}`}
                   className="block"
                 >
-                  <Card className="flex items-center justify-between px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Card className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
+                    <div className="flex items-center gap-3 flex-1 min-w-36">
                       <FileText size={16} className="text-accent shrink-0" />
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-ink group-hover:text-accent transition-colors truncate">
@@ -229,8 +231,8 @@ export default function ProjectDetailPage() {
                   to={`/memories/${encodeURIComponent(m.id)}`}
                   className="block"
                 >
-                  <Card className="flex items-center justify-between px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Card className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
+                    <div className="flex items-center gap-3 flex-1 min-w-36">
                       <Brain size={16} className="text-accent shrink-0" />
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-ink group-hover:text-accent transition-colors truncate">
@@ -254,8 +256,8 @@ export default function ProjectDetailPage() {
                   to={`/mcp/${encodeURIComponent(s.id)}`}
                   className="block"
                 >
-                  <Card className="flex items-center justify-between px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Card className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
+                    <div className="flex items-center gap-3 flex-1 min-w-36">
                       <Cable size={16} className="text-accent shrink-0" />
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-ink group-hover:text-accent transition-colors truncate">
@@ -276,7 +278,7 @@ export default function ProjectDetailPage() {
               No project-scoped skills, AGENTS.md files, memories or MCP servers found in this project yet.
             </div>
           )}
-        </>
+        </ProjectEvidence>
       )}
     </div>
   );

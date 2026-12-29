@@ -7,6 +7,24 @@ use crate::storage::{Store, StoreError};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Origin {
+    LocalFilesystem,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Scope {
+    Project,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Sensitivity {
+    PrivateMetadata,
+}
+
 pub const MAX_SNAPSHOTS: usize = 50;
 pub const MAX_AGE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
@@ -14,6 +32,9 @@ pub const MAX_AGE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub version: u32,
+    pub origin: Origin,
+    pub scope: Scope,
+    pub sensitivity: Sensitivity,
     pub workspace: Workspace,
     pub observed_at: u64,
     pub resources: Vec<RecordedResource>,
@@ -78,6 +99,9 @@ impl From<&Inventory> for Snapshot {
             .collect();
         Self {
             version: 1,
+            origin: Origin::LocalFilesystem,
+            scope: Scope::Project,
+            sensitivity: Sensitivity::PrivateMetadata,
             workspace: scan.workspace.clone(),
             observed_at: scan.observed_at,
             resources,

@@ -59,6 +59,10 @@ fn projection_omits_private_values_before_storage_and_survives_restart() {
     assert!(saved.incomplete);
     drop(store);
     let file = fs::read(&path).unwrap();
+    let projection = serde_json::to_value(&snapshot).unwrap();
+    assert_eq!(projection["origin"], "localFilesystem");
+    assert_eq!(projection["scope"], "project");
+    assert_eq!(projection["sensitivity"], "privateMetadata");
     let serialized = serde_json::to_string(&snapshot).unwrap();
     for value in [
         "sensitive-project-name",

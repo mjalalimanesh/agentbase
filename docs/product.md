@@ -6,7 +6,7 @@ AgentBase is a local-first application for developers who use several AI coding 
 
 Bring your own agents. Keep launching them from the terminal, editor or orchestrator you already use. AgentBase connects evidence from those runtimes with the configuration on your machine. When a session fails or does something surprising, you should be able to investigate it in one place.
 
-This document describes the product direction. The [delivery plan](plan.md) tracks implementation. Today the working application is [SkillHub Local](../README.md#skillhub-local). The Rust backend is at the foundation stage.
+This document describes the product direction. The [delivery plan](plan.md) tracks implementation. Today the working application is [SkillHub Local](../README.md#skillhub-local). The [Rust preview](rust-backend.md) adds an opt-in project inventory and local skill history.
 
 **Roadmap navigation** · [Foundation](#phase-0--skillhub-local-foundation) · [1. Configuration](#phase-1--complete-context-and-configuration-management) · [2. Portability](#phase-2--reusable-configurations-and-portability) · [3. Observability and security](#phase-3--agent-observability-and-security) · [4. Multi-agent observability](#phase-4--advanced-multi-agent-observability)
 

@@ -114,8 +114,8 @@ export default function ProjectsPage() {
                 to={`/projects/${encodeURIComponent(project.id)}`}
                 className="block"
               >
-                <Card className="flex items-center justify-between px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:border-line-strong transition-colors group cursor-pointer">
+                  <div className="flex items-center gap-3 flex-1 min-w-40">
                     <FolderOpen size={16} className="text-accent shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-ink group-hover:text-accent transition-colors truncate">
@@ -124,7 +124,7 @@ export default function ProjectsPage() {
                       <div className="text-xs text-ink-dim truncate">{project.path}</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 ml-3 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="default">{c.skills} skills</Badge>
                     <Badge variant="default">{c.instructions} AGENTS.md</Badge>
                     <Badge variant="default">{c.memories} memories</Badge>
