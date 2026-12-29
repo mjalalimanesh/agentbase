@@ -1,4 +1,4 @@
-import type { Inventory } from "@/lib/agentbase";
+import type { Comparison, Inventory } from "@/lib/agentbase";
 
 export type Runtime = "codex" | "claude-code";
 export type State = "running" | "waiting" | "idle" | "completed" | "failed" | "unknown";
@@ -6,6 +6,15 @@ export type Outcome = "succeeded" | "failed" | "denied" | "unknown";
 export type EventKind = "started" | "turnStarted" | "toolStarted" | "toolResult" | "fileChange" |
   "error" | "idle" | "waiting" | "ended" | "gap" | "disconnected";
 export type Tool = "shell" | "read" | "write" | "search" | "network" | "mcp" | "agent" | "other";
+export type Command = "build" | "test" | "check" | "install" | "versionControl" | "inspect" | "transfer" |
+  "remove" | "permissions" | "interpreter" | "other";
+export type Indicator = "sensitivePath" | "credentialPattern" | "privilegeRequest" |
+  "recursiveRemoval" | "outboundOption" | "policyFile";
+export const commandLabel: Record<Command, string> = {
+  build: "Build", test: "Test", check: "Check", install: "Install", versionControl: "Version control",
+  inspect: "Inspect", transfer: "Transfer", remove: "Remove", permissions: "Permissions",
+  interpreter: "Interpreter", other: "Unclassified",
+};
 export interface Session {
   id: string;
   runtime: Runtime;
@@ -42,6 +51,7 @@ export interface ActivityEntry {
     outcome: Outcome;
     evidence: string;
     tool: Tool | null;
+    context?: { command: Command | null; indicators: Indicator[] };
     invocationId: string | null;
     exitCode: number | null;
     durationMs: number | null;
@@ -57,6 +67,43 @@ export interface Activity {
   consent: { enabled: boolean };
   sessions: SessionState[];
   entries: ActivityEntry[];
+}
+
+export interface InvestigationStep {
+  sequence: number;
+  receivedAt: number;
+  evidence: string;
+  kind: EventKind;
+  outcome: Outcome;
+  tool: Tool | null;
+  exitCode: number | null;
+  command: Command | null;
+  invocationStart: string | null;
+  snapshotId: number | null;
+  snapshotAt: number | null;
+}
+export interface Run {
+  id: string;
+  runtime: Runtime;
+  status: State;
+  gaps: number;
+  failedTools: number;
+  steps: InvestigationStep[];
+  focusIndex: number;
+  snapshots: number;
+  parent: string | null;
+  children: string[];
+  unresolvedParent: boolean;
+}
+export interface Investigation {
+  version: 1;
+  observedAt: number;
+  subject: Run;
+  lead: "denied" | "nonZeroExit" | "failedTool" | "failedRun" | "error";
+  baseline: Run | null;
+  alignment: "sameCategory" | "sameTool" | "endOnly" | null;
+  comparison: Comparison | null;
+  summary: string;
 }
 
 export type ActivityOverview = { enabled: false } | {

@@ -11,6 +11,7 @@ pub mod health;
 pub mod history;
 pub mod hooks;
 pub mod inventory;
+pub mod investigation;
 mod json_file;
 pub mod local;
 pub mod model;

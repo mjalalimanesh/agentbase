@@ -20,6 +20,8 @@ The pipe consumes stdout. The observer discards message bodies, prompts, paths, 
 
 ## Read the evidence
 
+For a failed event, choose [What changed?](investigation.md) to trace the steps, select a successful baseline and review a redacted report. New collections include coarse command categories and selected risk indicators. [Migration 003](../crates/agentbase-backend/src/schema/003.sql) disables collection in older databases until the updated consent is reviewed.
+
 The [reader](../crates/agentbase-backend/src/observe.rs) expects one uninterrupted thread per pipe and a session start. A second ID stops ingestion. The [projection](runtime-experiment.md#event-version-1) uses hashed local IDs and allowlisted fields. It is private metadata. These streams are supplied by the local user and are unauthenticated runtime claims. A synthetic stream can produce the same records. File declarations, processes, user identity, parenthood and effective permissions cannot be proved by a session ID.
 
 The latest saved snapshot **at receipt time** is attached to each new event when available. Save snapshots before and during a run to review configuration changes. A snapshot is a nearby observation. It cannot establish that a runtime loaded that version. Deleting a snapshot clears its links. A replay connects no additional snapshot to an already stored event.

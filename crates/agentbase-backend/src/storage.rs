@@ -22,6 +22,10 @@ pub enum StoreError {
     Missing,
     #[error("Workspace mismatch")]
     WrongWorkspace,
+    #[error(
+        "Choose a retained failure and a distinct completed baseline without failed tools or conflicting evidence"
+    )]
+    Ineligible,
     #[error("Activity collection is off or permission has changed")]
     ConsentRequired,
 }
@@ -135,6 +139,7 @@ impl Store {
         let migrations = [
             include_str!("schema/001.sql"),
             include_str!("schema/002.sql"),
+            include_str!("schema/003.sql"),
         ];
         if !(0..=migrations.len() as i64).contains(&version) {
             return Err(StoreError::Schema);

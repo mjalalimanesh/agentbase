@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Continue the Phase 1 foundation and run the early runtime experiment. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
+**Start here.** Finish configuration coverage and recovery in Phase 1 and continue Phase 2. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
 
 ## Phase 0 — Completed baseline
 
@@ -155,10 +155,14 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 3D · Investigation and root-cause analysis
 
-- [ ] **3D.1** Compare a failed execution with a selected successful baseline. Show configuration, permission, context, command and outcome differences with source links.
-- [ ] **3D.2** Reconstruct steps leading to failure, including verified dependent sessions. Mark inferred links, missing events and alternative explanations.
-- [ ] **3D.3** Generate a redacted investigation summary with citations to local evidence, affected tasks and unresolved questions. Verify every factual statement against the fixture.
+- [x] **3D.1** Compare a failed execution with a selected successful baseline. Show configuration, permission, context, command and outcome differences with source links.
+  - [What changed?](investigation.md) compares a selected failed event with a completed session in the same workspace. [Chromium](../scripts/test-investigation-browser.mjs) verified command category, configuration, skill, policy and result differences and links. Command text and task identity remain unknown.
+- [x] **3D.2** Reconstruct steps leading to failure, including verified dependent sessions. Mark inferred links, missing events and alternative explanations.
+  - [Reconstruction tests](../crates/agentbase-backend/tests/investigation.rs) cover missing evidence, invocation links, a synthetic recorded parent, competing outcomes, step-specific snapshots and an unrelated settings change. The two CLI adapters supply no verified delegation.
+- [x] **3D.3** Generate a redacted investigation summary with citations to local evidence, affected tasks and unresolved questions. Verify every factual statement against the fixture.
+  - The [redacted report fixture](../crates/agentbase-backend/tests/fixtures/investigation.txt) passed complete text comparison. The browser verifies matching preview and download, selected event citations, configuration values, privacy and deleted evidence. Affected work is identified by scoped sessions.
 - [ ] **Check 3D** Time users locating a failure and explaining what changed. Include a control case where the configuration difference is unrelated to the failure.
+  - [Scripted timings](investigation.md#verified-scope) and unrelated-change control verified. User timing and diagnosis accuracy still need a human pilot.
 
 ### 3E · Operational awareness
 

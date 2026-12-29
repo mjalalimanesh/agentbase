@@ -1,9 +1,11 @@
 //! Passive evidence from one caller-selected structured output stream.
 //! This module never launches, enumerates or attaches to a runtime.
 mod adapter;
+mod context;
 mod state;
 mod store;
 pub use adapter::{Adapter, AdapterError};
+pub use context::{Command, Context, Indicator};
 pub use state::{SessionState, Status, summarize};
 pub use store::{Activity, Consent, Entry, MAX_EVENTS, RETENTION_MS};
 pub use store::{Overview, overview};
@@ -81,6 +83,8 @@ pub struct Event {
     pub kind: Kind,
     pub outcome: Outcome,
     pub tool: Option<Tool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<Context>,
     pub invocation_id: Option<ResourceId>,
     pub exit_code: Option<i32>,
     pub duration_ms: Option<u64>,

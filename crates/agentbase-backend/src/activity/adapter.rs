@@ -114,6 +114,7 @@ impl Adapter {
             kind,
             outcome: Outcome::Unknown,
             tool: None,
+            context: None,
             invocation_id: None,
             exit_code: None,
             duration_ms: None,
@@ -234,6 +235,7 @@ impl Adapter {
                         };
                         let mut event = self.event(kind, at);
                         event.tool = Some(tool(ty));
+                        event.context = super::context::classify(tool(ty), item);
                         event.invocation_id = Some(id);
                         event.exit_code = item["exit_code"]
                             .as_i64()
@@ -309,6 +311,7 @@ impl Adapter {
                 self.calls.insert(id.clone(), category);
                 let mut event = self.event(Kind::ToolStarted, at);
                 event.tool = Some(category);
+                event.context = super::context::classify(category, &block["input"]);
                 event.invocation_id = Some(id);
                 Ok(Some(event))
             }

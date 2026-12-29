@@ -66,6 +66,9 @@ enum Operation {
     },
     History {},
     Activity {},
+    Investigate {
+        selection: agentbase_backend::investigation::Selection,
+    },
     ActivityConsent {
         enabled: bool,
     },
@@ -107,6 +110,7 @@ impl Error {
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
+            Error::Store(StoreError::Ineligible) => 422,
             _ => 503,
         };
         json!({ "version": 1, "status": code, "error": self.to_string() })
@@ -178,6 +182,7 @@ fn handle(request: Request) -> Result<Value, Error> {
     match op {
         Operation::History {} => Ok(json!(store.list(now)?)),
         Operation::Activity {} => Ok(json!(store.activity(now)?)),
+        Operation::Investigate { selection } => Ok(json!(store.investigate(&selection, now)?)),
         Operation::ActivityConsent { enabled } => Ok(json!(store.set_activity_consent(enabled)?)),
         Operation::PurgeActivity { through } if through > 0 => {
             Ok(json!({ "deleted":store.purge_activity(through)? }))

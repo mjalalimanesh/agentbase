@@ -17,6 +17,7 @@ let running = 0;
 export type ProjectOperation =
   | { type: "inventory" | "health" | "history" | "capture" | "settings" | "hooks" | "codexSettings" | "backups" }
   | { type: "activity" }
+  | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }
   | { type: "activityConsent"; enabled: boolean }
   | { type: "purgeActivity"; through: number }
   | { type: "previewEdit"; edit: unknown }

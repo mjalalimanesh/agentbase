@@ -1,5 +1,5 @@
 import type { Health } from "@/lib/health";
-import type { Activity, ActivityOverview } from "@/lib/activity";
+import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
 import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
@@ -56,6 +56,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   activityHome: () => request<ActivityOverview>("/api/agentbase/activity"),
   activity: (project: string) => request<Activity>(projectEndpoint(project, "activity")),
+  investigate: (project: string, subject: string, baseline?: string, focus?: string) =>
+    request<Investigation>(projectEndpoint(project, "activity/investigate"), {
+      method: "POST", body: JSON.stringify({ subject, baseline, focus }),
+    }),
   activityConsent: (project: string, enabled: boolean) =>
     request<{ enabled: boolean }>(projectEndpoint(project, "activity/consent"), {
       method: "POST", body: JSON.stringify({ enabled, confirm: true }),

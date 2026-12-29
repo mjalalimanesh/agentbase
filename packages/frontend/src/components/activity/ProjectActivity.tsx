@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CollectionControls } from "@/components/activity/CollectionControls";
 import { SessionRow } from "@/components/activity/SessionRow";
 import { Timeline } from "@/components/activity/Timeline";
+import { InvestigationPanel } from "@/components/activity/InvestigationPanel";
 
 const selectClass = "bg-surface border border-line rounded-lg px-2 py-2 text-sm w-full min-w-0";
 
@@ -26,7 +27,7 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
     && (!outcome || e.outcome === outcome)
     && (!tool || e.tool === tool)
     && (!period || e.receivedAt >= data.observedAt - Number(period))
-    && [kindName[e.kind], runtimeName[e.session.runtime], e.evidence, e.session.id, e.invocationId, e.tool, e.outcome]
+    && [kindName[e.kind], runtimeName[e.session.runtime], e.evidence, e.session.id, e.invocationId, e.tool, e.context?.command, e.outcome]
       .join(" ").toLowerCase().includes(filter.toLowerCase().trim().replace(/^#/, ""))),
   [data, runtime, outcome, tool, period, filter]);
   const sessions = useMemo(() => {
@@ -86,6 +87,7 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
 }
 
 export function ProjectActivity({ id }: { id: string }) {
+  const [params] = useSearchParams();
   const query = useQuery({
     queryKey: ["agentbase", id, "activity"], queryFn: () => api.activity(id), retry: false, staleTime: 0,
     refetchInterval: q => q.state.data?.consent.enabled ? 2500 : 15000,
@@ -95,6 +97,9 @@ export function ProjectActivity({ id }: { id: string }) {
     <Button variant="secondary" size="sm" onClick={() => query.refetch()}>Retry activity</Button>
   </Card>;
   if (!query.data) return <p role="status">Checking activity…</p>;
+  if (params.get("investigate") === "1" && params.has("session")) {
+    return <InvestigationPanel id={id} activity={query.data} subject={params.get("session")!} />;
+  }
   return (
     <div className="space-y-5">
       <CollectionControls id={id} data={query.data} />

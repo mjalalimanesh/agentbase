@@ -1,0 +1,32 @@
+AgentBase investigation v1
+Project project · observation 300 ms UTC
+Local evidence references use ID prefixes. Times are milliseconds since the Unix epoch.
+
+Selected run · Codex · session failed
+Status Failed · failed tool results 1 · evidence gaps 0 [session failed through event failed-4]
+Step 1 · Session start · snapshot #2 [event failed-1]
+Step 2 · Tool call · Shell · Test category · snapshot #2 [event failed-2]
+Selected 3 · Tool result · Shell · Test category · Denied · exit 7 · snapshot #2 [event failed-3]
+Step 4 · Run ended · Failed · snapshot #3 [event failed-4]
+Snapshot #2 observed at 198 ms UTC [event failed-3]
+The runtime reported a denial. The responsible policy is unknown. [event failed-3]
+
+Selected baseline · Codex · session ok
+Status Completed · failed tool results 0 · evidence gaps 0 [session ok through event ok-4]
+Step 1 · Session start · snapshot #1 [event ok-1]
+Step 2 · Tool call · Shell · Test category · snapshot #1 [event ok-2]
+Selected 3 · Tool result · Shell · Test category · Succeeded · exit 0 · snapshot #1 [event ok-3]
+Step 4 · Run ended · Succeeded · snapshot #1 [event ok-4]
+Snapshot #1 observed at 99 ms UTC [event ok-3]
+Matching command category [events ok-3 and failed-3]. Task and command identity are unverified.
+
+Snapshot comparison [snapshots #1 and #2]
+Skill changes · 0 [snapshots #1 and #2]
+Claude Code permission rule changes · 2 [snapshots #1 and #2]
+Configuration changes · 1 [snapshots #1 and #2]
+Possible expansions to review · 0 [snapshots #1 and #2]
+Removed Allow rule · Shell [rule shell] [snapshots #1 and #2]
+Added Deny rule · Shell [rule shell] [snapshots #1 and #2]
+
+Unresolved questions
+Which settings were loaded? Were the inputs, dependencies, environment and permissions comparable? A configuration difference may be unrelated. Review the cited steps and verify the next run independently.

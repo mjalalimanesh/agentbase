@@ -64,7 +64,7 @@ export function CollectionControls({ id, data }: { id: string; data: Activity })
         description={removing
           ? "Delete events through receipt #" + decision.through + ". Newer events and saved configuration stay in place. This cannot be undone."
           : starting
-            ? "Connected streams may contain sensitive data. The local reader keeps pseudonymous session and tool IDs, event times, tool categories, outcomes and available usage for up to seven days. It discards prompts, command text, paths and outputs. You can stop and delete activity at any time."
+            ? "The local reader keeps pseudonymous IDs, event times, tool and command categories, risk indicators, outcomes and available usage for up to seven days. It checks selected tool inputs for signals such as a sensitive path, then discards prompts, command text, paths and outputs. You can stop and delete activity at any time."
             : "Open readers will lose permission to save events. Previously collected metadata stays until you delete it or retention expires."}
         confirmLabel={removing ? "Delete events" : starting ? "Allow metadata" : "Stop readers"}
         confirmVariant={removing ? "danger" : "primary"}

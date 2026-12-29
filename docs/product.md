@@ -27,7 +27,7 @@ In AgentBase, open the failed session, select the last successful run of the sam
 
 The denial explains why the command stopped. The policy change is a lead. A snapshot taken after launch cannot establish which revision the agent read. Show the event, its source and the timing of the snapshot before suggesting a cause. Let the developer inspect a diff, preview a repair and verify the next run.
 
-This is the reason to build configuration history and runtime visibility together. A file browser helps with setup. A timeline with the relevant configuration gives developers a reason to come back during everyday work.
+The [first investigation preview](investigation.md) compares retained events and project snapshots within one workspace. It distinguishes observed outcomes, inferred matches and unanswered questions. The cross-worktree example above remains a product goal.
 
 ## Who it serves
 

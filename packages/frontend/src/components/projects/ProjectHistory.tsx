@@ -22,8 +22,8 @@ const labels = {
   layoutChanged: "Folders changed",
 };
 
-export function Differences({ comparison, scan }: { comparison: Comparison; scan: Inventory }) {
-  const byId = new Map(scan.skills.map(s => [s.resource.id, s.resource.source]));
+export function Differences({ comparison, scan }: { comparison: Comparison; scan?: Inventory }) {
+  const byId = new Map(scan?.skills.map(s => [s.resource.id, s.resource.source]));
   const reference = (item: ResourceRef) => (
     <code className="text-xs text-ink-muted [overflow-wrap:anywhere]">
       {byId.get(item.id) ?? `Source ${item.id.slice(0, 12)}`} · {item.revision.slice(0, 12)}
@@ -85,7 +85,7 @@ function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapsho
   const [params] = useSearchParams();
   const requested = Number(params.get("from"));
   const [from, setFrom] = useState(snapshots.find(s => s.id === requested)?.id ?? snapshots[0].id);
-  const [to, setTo] = useState<number>();
+  const [to, setTo] = useState<number | undefined>(snapshots.find(s => s.id === Number(params.get("to")))?.id);
   const compare = useMutation({ mutationFn: () => api.compareSnapshots(id, from, to) });
   const selector = (label: string, value: number | undefined, onChange: (n: number) => void) => (
     <label className="space-y-1 min-w-0 text-sm text-ink-muted">

@@ -55,6 +55,16 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     return run(req, reply, { type: "deleteBackup", id });
   });
   app.get(path + "/activity", async (req: ProjectRequest, reply) => run(req, reply, { type: "activity" }));
+  app.post(path + "/activity/investigate", async (req: ProjectRequest, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const { subject, baseline, focus } = body;
+    const valid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    if (Object.keys(body).some(k => !["subject", "baseline", "focus"].includes(k)) ||
+        !valid(subject) || (baseline !== undefined && !valid(baseline)) || (focus !== undefined && !valid(focus))) {
+      return reply.code(400).send({ error: "Choose a session and a retained failure" });
+    }
+    return run(req, reply, { type: "investigate", selection: { subject, baseline, focus } });
+  });
   app.post(path + "/activity/consent", async (req: ProjectRequest, reply) => {
     const { enabled, confirm } = (req.body ?? {}) as { enabled?: unknown; confirm?: unknown };
     if (typeof enabled !== "boolean" || confirm !== true) {

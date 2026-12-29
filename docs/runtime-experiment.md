@@ -29,6 +29,8 @@ Both sources are useful for a narrow activity preview. Keep runtime errors separ
 
 ## Event version 1
 
+The source build now supports optional [command categories and review indicators](investigation.md#evidence-contract) with renewed consent. The original experiment used the narrower projection below.
+
 The [event model](../crates/agentbase-backend/src/activity/mod.rs) contains a runtime, scoped session, source kind, source ID, workspace and optional verified worktree, optional parent, sequence, evidence ID, receipt time and optional source time. The [adapter](../crates/agentbase-backend/src/activity/adapter.rs) emits lifecycle, error, gap and tool evidence. It keeps a coarse tool class and optional invocation fingerprint, outcome, exit status, duration and numeric usage. Timestamps use Unix milliseconds. The sampled streams omit a usable event clock. Source time stays null. Sequence counts emitted records in pipe order. Runtime IDs are pseudonymized per workspace. A full replay of the same projection retains sequence and evidence IDs.
 
 [Reconstruction](../crates/agentbase-backend/src/activity/state.rs) orders by sequence, collapses identical replay without refreshing liveness, counts missing positions and treats conflicting evidence as unknown. Missing terminal evidence at EOF marks a disconnect. An unfinished stream silent for 60 seconds becomes stale and unknown. This threshold is provisional. Earlier activity arriving late can fill gaps. A repeated raw line with no stable provider sequence cannot always be distinguished from a second identical action. A single run per pipe is required.

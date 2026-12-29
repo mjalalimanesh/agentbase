@@ -51,6 +51,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | GET /settings/backups | List recovery metadata without file contents. |
 | DELETE /settings/backups | Supply one recovery ID with confirm true to remove that copy. |
 | GET /activity | Read private event metadata and session summaries. |
+| POST /activity/investigate | [Reconstruct events and compare selected runs](investigation.md) within this workspace. |
 | POST /activity/consent | Change collection permission with enabled and confirm true. |
 | DELETE /activity | Delete through the reviewed receipt ID with confirm true. |
 | GET /history | Initialize or open private history, prune expired rows and return summaries. |
