@@ -6,7 +6,7 @@ AgentBase is a local-first application for developers who use several AI coding 
 
 Bring your own agents. Keep launching them from the terminal, editor or orchestrator you already use. AgentBase connects evidence from those runtimes with the configuration on your machine. When a session fails or does something surprising, you should be able to investigate it in one place.
 
-This document describes the product direction. The [delivery plan](plan.md) tracks implementation. Today the working application is [SkillHub Local](../README.md#skillhub-local). The [Rust preview](rust-backend.md) adds an opt-in project inventory and local skill history.
+AgentBase is a new product. There is no requirement to maintain backward compatibility with SkillHub Local. Reuse useful code and fixtures, and design the workflows, interfaces and storage around AgentBase. Always protect existing user data. The [delivery plan](plan.md) tracks implementation. Today the working application is [SkillHub Local](../README.md#skillhub-local). The [Rust preview](rust-backend.md) adds an opt-in project inventory and local skill history.
 
 **Roadmap navigation** · [Foundation](#phase-0--skillhub-local-foundation) · [1. Configuration](#phase-1--complete-context-and-configuration-management) · [2. Portability](#phase-2--reusable-configurations-and-portability) · [3. Observability and security](#phase-3--agent-observability-and-security) · [4. Multi-agent observability](#phase-4--advanced-multi-agent-observability)
 
@@ -104,9 +104,9 @@ Phase numbers describe the four product outcomes. They are independent of releas
 
 SkillHub Local 0.2.21 has 18 agent definitions, including Pi and DeepSeek Harness. The React and Fastify app already manages global and project resources, project directories, skill discovery, editing, installation, updates and removal, the store, cross-agent copies and symlinks, a compatibility matrix, instructions, memories, plugins and MCP discovery. It supports live MCP tool queries and authentication for supported servers. Coverage differs by agent. Its WebSocket feed reports application operations.
 
-Keep these workflows usable through the Rust migration. Consolidate the separate scanners behind an integration registry. Capture current behavior in isolated fixtures, including shared paths and native agent overrides. Record intentional differences and existing gaps in a compatibility matrix.
+Phase 0 is complete. The starting inventory and isolated fixtures are reference material. Spend new effort on configuration, portability and observability. Skip additional legacy parity work unless it directly supports those outcomes.
 
-**Milestone.** A developer can still inspect and manage their environment as the backend changes. Existing installations and configuration files remain usable.
+**Milestone.** A reproducible baseline of the inherited code is available for focused tests.
 
 ### Phase 1 — Complete context and configuration management
 
@@ -164,7 +164,7 @@ Store historical session metadata under a retention policy. Allow search by proj
 
 | First release candidates | Scope | Decision they inform |
 | --- | --- | --- |
-| Foundation | Phase 0 migration tests, Phase 1 registry, snapshots, diffs and rollback, plus the Phase 3 prototype | Which integrations provide trustworthy evidence? |
+| Foundation | Phase 1 registry, snapshots, diffs and rollback, plus the Phase 3 prototype | Which integrations provide trustworthy evidence? |
 | Configuration intelligence | Phase 1 hooks, settings, capabilities and deterministic findings | Can users explain and safely change effective access? |
 | Live visibility preview | A narrow 3A and 3B workflow on two validated runtimes | Do developers keep the view open or return during work? |
 | Investigation preview | One 3B through 3D failure comparison with a configuration diff | Does the evidence help resolve a real failure? |
@@ -173,7 +173,7 @@ Follow the previews with the full portability, monitoring and multi-agent work i
 
 ## Technical direction
 
-- **Migrate in small steps.** Retain the React frontend and existing CLI during the transition. Put new backend behavior in Rust. Start with read-only comparisons against the same fixtures as the current scanners. Move one responsibility at a time behind a tested API contract. Assign one writer to each resource.
+- **Build for AgentBase.** Put new backend behavior in Rust. Reuse the React frontend and local transport where useful. Test the new workflows directly and assign one writer to each resource.
 - **Model resources and provenance together.** Give a project, worktree, integration, resource, revision and session separate identities. Represent a shared file once with multiple consumers. Record scope, source, observed time, version, confidence and whether the runtime confirmed use. Keep redacted history separate from protected recovery copies.
 - **Normalize events at the adapter boundary.** Preserve source IDs, event type, source and receipt times, session and parent IDs, sequence when known, outcome, evidence references and schema version. Retain safe source-specific fields. Handle replay, gaps, clock differences and late events. Consider OpenTelemetry trace and span mapping from the first prototype. Expose documented ingestion APIs once the model holds up across integrations.
 - **Prefer supported evidence.** Try official APIs and event streams first, then supported hooks or telemetry, then structured local records. Use filesystem and process signals as supplementary clues. Document consent, version dependencies, reconnect behavior and blind spots.

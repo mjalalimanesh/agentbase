@@ -2,12 +2,12 @@
 
 *Understand your agents. From context to execution.*
 
-AgentBase is the next step for SkillHub Local. The goal is to connect what coding agents can access with what they actually do, so developers can investigate failures and review risks across projects.
+AgentBase is a new product built with selected parts of SkillHub Local. It has no backward compatibility requirement. The goal is to connect what coding agents can access with what they actually do, so developers can investigate failures and review risks across projects.
 
 - [Product overview](docs/product.md) covers the vision, the four phases and how we will measure progress.
 - [Delivery checklist](docs/plan.md) tracks each task and its acceptance checks.
 - [Coverage matrix](docs/integrations.md) shows tested integrations and gaps. [Verification](docs/verification.md) describes the isolated checks.
-- [Contributor guide](AGENTS.md) explains the Rust migration, existing application contracts and verification commands.
+- [Contributor guide](AGENTS.md) explains the Rust backend, current development setup and verification commands.
 
 | Phase | Goal |
 | --- | --- |

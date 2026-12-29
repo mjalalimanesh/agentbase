@@ -1,4 +1,4 @@
-# Migration checks
+# AgentBase verification
 
 From a clean checkout use Node 22, npm 10 and stable Rust with edition 2024, rustfmt and Clippy. The initial baseline was exercised on Ubuntu 26.04 x86_64 with Node 22.24.0, npm 10.9.9 and Rust 1.93.1.
 
@@ -35,4 +35,4 @@ Each test process creates and removes its own temporary home. CLI checks require
 - Skills and agents supply the compatibility matrix. Installed plugins, memories, instructions and MCP declarations are independent requests. The fixture locks in 400 for missing paths, 403 for a disallowed path and 404 for missing records. Older scanners can silently skip malformed files. Store requests use mocked search, trending and curated data.
 - The existing /ws handshake requires the legacy token query parameter. The test observes connected, remove and done with progress 100. These events describe application operations. Never infer a runtime action, load or live session from them.
 
-The [recorded baseline](plan.md#phase-0--preserve-the-working-product) includes a Node 22 failure when copying a staged DeepSeek bundle onto the directory reserved by the installer. The regression suite now requires successful copies, a single winner for concurrent installs, refusal of existing and late symlink targets, cleanup on failure and no remaining staging directories. Windows batch behavior needs a separate Windows run.
+The [recorded baseline](plan.md#phase-0--completed-baseline) includes a Node 22 failure when copying a staged DeepSeek bundle onto the directory reserved by the installer. The regression suite now requires successful copies, a single winner for concurrent installs, refusal of existing and late symlink targets, cleanup on failure and no remaining staging directories. Windows batch behavior needs a separate Windows run.

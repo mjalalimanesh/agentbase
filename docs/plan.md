@@ -1,10 +1,12 @@
 # AgentBase delivery plan
 
-Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is the existing application and its migration baseline. Phases 1–4 are the full product. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
+Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
 **Start here.** Continue the Phase 1 foundation and run the early runtime experiment. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
 
-## Phase 0 — Preserve the working product
+## Phase 0 — Completed baseline
+
+These checks describe the starting point. Reuse their fixtures when helpful. Further work on legacy behavior has low priority and does not gate any AgentBase milestone.
 
 - [x] **0.1** Identify the starting release. SkillHub Local 0.2.21 at `2b856cf` has 18 agent definitions and focused harness tests in [scripts/test-harnesses.mjs](../scripts/test-harnesses.mjs).
 - [x] **0.2** Document the product, four-phase checklist and [contributor instructions](../AGENTS.md) in the existing repository.
@@ -62,7 +64,7 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
 - [ ] **1.21** Map global, project and local sources per integration. Test precedence, overrides, unsupported values and conflicts. Explain each winning value or mark it unknown.
   - [Claude Code settings](settings.md) cover three file layers, three booleans and permission lists. Other settings and integrations remain open.
 - [ ] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
-- [ ] **1.23** Migrate the remaining legacy resource families one at a time. Compare fixtures and UI flows, switch ownership of writes once, and retain a tested fallback until parity is demonstrated.
+- [ ] **1.23** Cover the remaining AgentBase resource families with tested discovery, source attribution and clear support boundaries. Give each editable resource a single writer and a tested recovery path.
 
 ### 1.3 Configuration health and recovery
 

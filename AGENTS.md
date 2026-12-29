@@ -1,11 +1,11 @@
 # AgentBase contributor guide
 
-Read the [product overview](docs/product.md) and [delivery checklist](docs/plan.md) before choosing work. AgentBase extends SkillHub Local in this repository. The first audience is developers using multiple coding agents locally. Keep the product focused on configuration, observation and evidence-based security review. AgentBase does not orchestrate agents or enforce policy.
+Read the [product overview](docs/product.md) and [delivery checklist](docs/plan.md) before choosing work. AgentBase is a new product that reuses parts of SkillHub Local. Backward compatibility with SkillHub Local is optional. Phase 0 is complete. Prioritize AgentBase workflows in Phases 1–4. The first audience is developers using multiple coding agents locally. Keep the product focused on configuration, observation and evidence-based security review. AgentBase does not orchestrate agents or enforce policy.
 
 ## How to work
 
 - Follow the user's requested scope. For roadmap work, identify the checklist ID and read its phase exit criteria. If asked to continue without a specific task, start with the earliest ready unchecked item. The Phase 3 feasibility experiment can run alongside Phase 1.
-- Keep changes small and reviewable. Check Git status and preserve unrelated local edits. Keep published package names, CLI commands, data locations and compatibility contracts stable through the migration.
+- Keep changes small and reviewable. Check Git status and preserve unrelated local edits. Choose APIs, commands and data locations for AgentBase. Protect existing user files and keep distribution changes separate.
 - Add or update a regression test for changed behavior. Use isolated temporary homes and projects. Mock downloads and process execution. Never use private prompts, credentials, logs or real agent configuration as fixtures.
 - Check a task in [docs/plan.md](docs/plan.md) only after verification. Cite the test, reproduction or reviewed result. Record unsupported cases and update coverage when it changes. Leave incomplete milestones open.
 - Summarize behavior changes, checks run, remaining risks and any unverified assumptions. Publishing, merging, deployment and changing distribution are separate tasks.
@@ -14,15 +14,15 @@ Read the [product overview](docs/product.md) and [delivery checklist](docs/plan.
 
 | Path | Responsibility |
 | --- | --- |
-| `crates/agentbase-backend` | New Rust backend. Currently a library. Add new domain behavior here. |
+| `crates/agentbase-backend` | Rust library and local worker. Add new domain behavior here. |
 | `packages/frontend` | Existing React 19, Vite, TypeScript, Tailwind, Radix, Zustand, React Query and Router SPA |
 | `packages/backend` | Current Fastify server, WebSockets and published `skillhub-local` CLI |
 | `scripts/test-harnesses.mjs` | Pi and DeepSeek Harness regression checks using temporary homes and mocked downloads |
 | `docs/product.md`, `docs/plan.md` | Product intent, evidence vocabulary, four phases and delivery status |
 
-## Backend migration
+## Backend development
 
-Use Rust for new backend work. Keep the TypeScript server working while moving one resource or operation at a time. Start with a read-only adapter, compare both implementations on identical fixtures, document intentional differences and test the frontend contract. Establish a single writer per resource and a recovery path before switching writes.
+Use Rust for new backend work. Reuse the React client, Fastify bridge and existing fixtures where useful. Skip legacy parity and fallback work unless it directly supports a current product need. Test the AgentBase contract. Establish a single writer and a recovery path for each editable resource.
 
 - Keep runtime-specific discovery and parsing in adapters. Separate filesystem access, process execution, storage and transport from domain decisions. Use explicit errors and preserve unknown fields during round trips.
 - Test missing, invalid, shared and overridden paths, symlinks, precedence, concurrent edits, retention and rollback. Check OS-specific behavior on the relevant OS before claiming support.
@@ -31,7 +31,7 @@ Use Rust for new backend work. Keep the TypeScript server working while moving o
 - Before writing, verify trusted paths, preview the diff, check for concurrent changes and provide recovery. Keep backup contents out of telemetry. Redact before storage, logging and export. Require consent for sensitive event collection and test deletion.
 - Default to local-only access. Protect both HTTP and live streams. Keep secrets out of new logs and URLs. Do not expand the legacy token bootstrap behavior into new endpoints.
 
-## Existing application contracts
+## Current development setup
 
 - Vite on `localhost:5173` proxies `/api` and `/ws` to Fastify on `127.0.0.1:3742` by default. The CLI entry is `packages/backend/dist/index.js`. Production serves the frontend build with an SPA fallback. Check `HOST`, `PORT` and `SKILLHUB_FRONTEND_DIST` when troubleshooting.
 - The existing token lives at `~/.skillhub/token` with mode `0600`. The current server logs it at startup. Do not include startup output in reports. All existing `/api/*` endpoints except `/api/auth/token` and `/api/health` require `x-skillhub-token`. Existing WebSockets authenticate with `/ws?token=<token>`. Preserve these checks while migrating clients.
