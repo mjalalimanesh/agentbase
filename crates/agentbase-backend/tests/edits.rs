@@ -230,3 +230,183 @@ fn bound_copies_and_delete_only_the_selected_one() {
     assert_eq!(list(home, &project).unwrap().len(), 19);
     assert_eq!(fs::read(file).unwrap(), before);
 }
+
+fn perform(home: &Path, project: &Project, request: &Edit) -> String {
+    let preview = preview(home, project, request).unwrap();
+    apply(home, project, request, &preview.token).unwrap().id
+}
+
+#[test]
+fn reconcile_preserves_outside_changes_and_rejects_concurrent_updates() {
+    let root = tempdir().unwrap();
+    let home = root.path();
+    let (project, file, edit) = setup(home);
+    let backup = perform(home, &project, &edit);
+    let undo = Edit::Reconcile {
+        layer: Layer::Local,
+        backup,
+    };
+    let external = ORIGINAL
+        .replace("PRIVATE_FIXTURE", "NEW_PRIVATE")
+        .replace("true", "false");
+    fs::write(&file, &external).unwrap();
+    let plan = preview(home, &project, &undo).unwrap();
+    assert!(
+        !serde_json::to_string(&plan)
+            .unwrap()
+            .contains("NEW_PRIVATE")
+    );
+    let external = format!("{external}\n");
+    fs::write(&file, &external).unwrap();
+    assert!(matches!(
+        apply(home, &project, &undo, &plan.token),
+        Err(EditError::Conflict)
+    ));
+    assert_eq!(fs::read_to_string(&file).unwrap(), external);
+    let redo = perform(home, &project, &undo);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        external.replace("false", "true")
+    );
+    assert!(matches!(
+        preview(home, &project, &undo),
+        Err(EditError::Diverged)
+    ));
+    perform(
+        home,
+        &project,
+        &Edit::Restore {
+            layer: Layer::Local,
+            backup: redo,
+        },
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), external);
+    let add = Edit::Set {
+        layer: Layer::Local,
+        key: Key::SpinnerTipsEnabled,
+        value: true,
+    };
+    let backup = perform(home, &project, &add);
+    let after = fs::read_to_string(&file)
+        .unwrap()
+        .replace("true,", "true /* , keep */,");
+    fs::write(&file, after).unwrap();
+    perform(
+        home,
+        &project,
+        &Edit::Reconcile {
+            layer: Layer::Local,
+            backup,
+        },
+    );
+    let current = fs::read_to_string(&file).unwrap();
+    assert!(current.contains("/* , keep */"));
+    assert!(current.contains("NEW_PRIVATE"));
+    assert!(!current.contains("spinnerTipsEnabled"));
+}
+
+#[test]
+fn reconcile_toml_preserves_exact_old_quoting_and_new_comments() {
+    use agentbase_backend::codex::{self, Field, Value};
+    let root = tempdir().unwrap();
+    let home = root.path();
+    let (project, _, _) = setup(home);
+    let file = project.root.join(codex::PROJECT_PATH);
+    fs::create_dir(file.parent().unwrap()).unwrap();
+    fs::write(&file, "web_search='cached'\r\n").unwrap();
+    let revision = codex::inspect(&project, home).unwrap().sources[1]
+        .revision
+        .clone()
+        .unwrap();
+    let backup = perform(
+        home,
+        &project,
+        &Edit::Codex {
+            revision,
+            key: Field::Search,
+            value: Value::Disabled,
+        },
+    );
+    let undo = Edit::Reconcile {
+        layer: Layer::Project,
+        backup,
+    };
+    let manual = "web_search=\"live\" # newer\n";
+    fs::write(&file, manual).unwrap();
+    assert!(matches!(
+        preview(home, &project, &undo),
+        Err(EditError::Diverged)
+    ));
+    fs::write(&file, manual.replace("live", "disabled")).unwrap();
+    perform(home, &project, &undo);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "web_search='cached' # newer\n"
+    );
+}
+
+#[test]
+fn reconcile_hooks_retains_other_fields_and_declines_a_changed_group() {
+    use agentbase_backend::hooks::{
+        self, Interpreter, Matcher, Trigger,
+        edit::{Draft, Mutation},
+    };
+    let root = tempdir().unwrap();
+    let home = root.path();
+    let (project, file, _) = setup(home);
+    fs::write(project.root.join("example.sh"), "exit 0").unwrap();
+    let revision = hooks::inspect(&project, home)
+        .unwrap()
+        .sources
+        .iter()
+        .find(|s| s.layer == Layer::Local)
+        .unwrap()
+        .revision
+        .clone()
+        .unwrap();
+    let hook = Edit::Hook {
+        layer: Layer::Local,
+        revision,
+        change: Mutation::Add {
+            trigger: Trigger::Stop,
+            matcher: Matcher::Any,
+            script: Draft {
+                interpreter: Interpreter::Sh,
+                path: "example.sh".to_string(),
+            },
+        },
+    };
+    let backup = perform(home, &project, &hook);
+    let undo = Edit::Reconcile {
+        layer: Layer::Local,
+        backup,
+    };
+    let written = fs::read_to_string(&file).unwrap();
+    fs::write(&file, written.replace("Stop", "SessionStart")).unwrap();
+    assert!(matches!(
+        preview(home, &project, &undo),
+        Err(EditError::Diverged)
+    ));
+    fs::write(&file, written.replace("other", "different")).unwrap();
+    let redo = perform(home, &project, &undo);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        ORIGINAL.replace("other", "different")
+    );
+    fs::write(&file, ORIGINAL.replace("other", "another")).unwrap();
+    let redo = Edit::Reconcile {
+        layer: Layer::Local,
+        backup: redo,
+    };
+    fs::write(project.root.join("example.sh"), "exit 1").unwrap();
+    assert!(matches!(
+        preview(home, &project, &redo),
+        Err(EditError::Conflict)
+    ));
+    fs::write(project.root.join("example.sh"), "exit 0").unwrap();
+    perform(home, &project, &redo);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        written.replace("other", "another")
+    );
+}

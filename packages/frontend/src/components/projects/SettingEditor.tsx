@@ -58,7 +58,8 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
 }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const restoring = edit.operation === "restore";
+  const focused = edit.operation === "reconcile";
+  const restoring = focused || edit.operation === "restore";
   const immediate = restoring || (edit.operation === "hook" && edit.change.action === "remove");
   const preview = useMutation({ mutationFn: (draft: ProjectEdit) => api.previewEdit(id, draft), gcTime: 0 });
   const apply = useMutation({
@@ -84,9 +85,10 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
       }}>{label}</Button>
       <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto space-y-4 bg-surface border border-line">
-          <DialogTitle>{plan ? "Review change" : restoring ? "Review restore" : "Edit configuration"}</DialogTitle>
+          <DialogTitle>{focused ? "Review selective undo" : plan ? "Review change" : restoring ? "Review restore" : "Edit configuration"}</DialogTitle>
           <DialogDescription>
-            {plan ? "Check the destination and the exact change before confirming."
+            {focused ? "Undo just this change and preserve edits outside the setting or hook section. If the section also changed, undo is blocked."
+              : plan ? "Check the destination and the exact change before confirming."
               : "Only existing project files can be changed. Previewing leaves the files untouched."}
           </DialogDescription>
           {plan ? (
@@ -114,7 +116,7 @@ export function ReviewEdit({ id, edit, label, disabled, children }: {
             <Button variant="secondary" disabled={apply.isPending || preview.isPending} onClick={close}>Cancel</Button>
             {plan && draft && !apply.isError
               ? <Button disabled={apply.isPending} onClick={() => apply.mutate({ draft, token: plan.token })}>
-                  {apply.isPending ? "Saving…" : restoring ? "Restore file" : "Apply change"}
+                  {apply.isPending ? "Saving…" : focused ? "Undo change" : restoring ? "Restore file" : "Apply change"}
                 </Button>
               : <Button disabled={preview.isPending || disabled} onClick={() => { apply.reset(); preview.mutate(edit); }}>
                   {apply.isError || immediate ? "Refresh preview" : "Preview change"}
@@ -172,7 +174,7 @@ export function Recovery({ id, sources, codexRevision }: Props & { codexRevision
       <h3 className="font-medium text-base">Recovery copies</h3>
       <p className="text-ink-muted">
         Up to 20 recent copies of the complete files stay on this machine. They are separate from history.
-        Restore is available when the current file matches the revision after a change.
+        Restore the entire file when its revision matches. If another field changed, preview an undo of just your change.
       </p>
       {copies.isError ? <p role="alert">Recovery copies unavailable. <Button variant="secondary" size="sm" onClick={() => copies.refetch()}>Retry</Button></p>
         : !copies.data ? <p role="status">Checking for copies…</p>
@@ -190,7 +192,10 @@ export function Recovery({ id, sources, codexRevision }: Props & { codexRevision
             <div className="flex flex-wrap items-center gap-2">
               {available ? <ReviewEdit id={id} label="Preview restore"
                 edit={{ operation: "restore", layer: copy.layer, backup: copy.id }} />
-                : <p className="text-xs text-ink-muted">File changed or unavailable. Restore blocked.</p>}
+                : <>
+                    <p className="text-xs text-ink-muted">File changed or unavailable. Restore blocked.</p>
+                    <ReviewEdit id={id} label="Preview selective undo" edit={{ operation: "reconcile", layer: copy.layer, backup: copy.id }} />
+                  </>}
               <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setDeleting(copy)}>
                 <Trash2 size={14} />Delete copy
               </Button>

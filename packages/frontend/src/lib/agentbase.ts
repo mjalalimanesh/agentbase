@@ -135,7 +135,7 @@ export type ProjectEdit =
   | { operation: "codex"; revision: string; key: CodexField; value: CodexValue }
   | { operation: "hook"; layer: EditableLayer; revision: string; change: HookMutation }
   | { operation: "set"; layer: EditableLayer; key: SettingKey; value: boolean }
-  | { operation: "restore"; layer: EditableLayer; backup: string };
+  | { operation: "restore" | "reconcile"; layer: EditableLayer; backup: string };
 
 export type EditDelta = {
   kind: "codex"; key: CodexField; before: CodexValue; after: CodexValue;

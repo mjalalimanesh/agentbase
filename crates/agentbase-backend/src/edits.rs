@@ -1,5 +1,6 @@
 //! The only settings writer. Typed requests select fixed scopes, never paths.
 //! Previews expose field-level deltas. Recovery copies remain local and private.
+mod reconcile;
 use crate::codex;
 use crate::hooks::{self, Matcher, Script, Trigger};
 use crate::json_file;
@@ -33,6 +34,10 @@ pub enum EditError {
     NoChange,
     #[error("The file or preview changed. Review a fresh preview")]
     Conflict,
+    #[error(
+        "This setting or hook section also changed. Review the current source before editing it"
+    )]
+    Diverged,
     #[error("Could not prepare a protected recovery copy")]
     Backup,
     #[error("Could not prepare the requested change")]
@@ -73,6 +78,10 @@ pub enum Edit {
         revision: RevisionId,
         change: hooks::edit::Mutation,
     },
+    Reconcile {
+        layer: Layer,
+        backup: String,
+    },
     Restore {
         layer: Layer,
         backup: String,
@@ -83,9 +92,10 @@ impl Edit {
     fn layer(&self) -> Layer {
         match self {
             Edit::Codex { .. } => Layer::Project,
-            Edit::Set { layer, .. } | Edit::Hook { layer, .. } | Edit::Restore { layer, .. } => {
-                *layer
-            }
+            Edit::Set { layer, .. }
+            | Edit::Hook { layer, .. }
+            | Edit::Restore { layer, .. }
+            | Edit::Reconcile { layer, .. } => *layer,
         }
     }
 }
@@ -176,6 +186,8 @@ struct Backup {
     version: u32,
     info: BackupInfo,
     original: String,
+    #[serde(default)]
+    component_after: Option<RevisionId>,
 }
 
 struct Prepared {
@@ -305,7 +317,13 @@ pub fn delete(home: &Path, project: &Project, id: &str) -> Result<(), EditError>
     Ok(())
 }
 
-fn save_backup(dir: &Path, target: &Target, preview: &Preview) -> Result<BackupInfo, EditError> {
+fn save_backup(
+    dir: &Path,
+    target: &Target,
+    prepared: &Prepared,
+    project: &Project,
+) -> Result<BackupInfo, EditError> {
+    let preview = &prepared.preview;
     let info = BackupInfo {
         id: random_id()?,
         created_at: now_ms().map_err(|_| EditError::Backup)?,
@@ -318,6 +336,11 @@ fn save_backup(dir: &Path, target: &Target, preview: &Preview) -> Result<BackupI
         version: 1,
         info: info.clone(),
         original: target.body().to_owned(),
+        component_after: Some(reconcile::stamp(
+            &prepared.proposed,
+            &info.delta,
+            &project.workspace.resource(preview.path),
+        )?),
     })
     .map_err(|_| EditError::Backup)?;
     if bytes.len() as u64 > RECOVERY_BYTES {
@@ -400,6 +423,22 @@ fn prepare(
             hooks::edit::change(project, target.body(), entry, change)?
         }
         Edit::Set { key, value, .. } => change_setting(target.body(), *key, *value)?,
+        Edit::Reconcile { backup, .. } => {
+            let dir = recovery_dir(home, project, false)?.ok_or(EditError::Backup)?;
+            let saved = load_backup(&dir, backup, project)?;
+            if saved.info.layer != layer || saved.info.after == before {
+                return Err(EditError::Conflict);
+            }
+            if let Delta::Codex { key, .. } = saved.info.delta
+                && !toml.is_some_and(|r| r.resolutions.iter().any(|f| f.key == key && f.editable))
+            {
+                return Err(EditError::Unsupported);
+            }
+            (
+                reconcile::undo(target.body(), &saved, &resource)?,
+                saved.info.delta.reverse(),
+            )
+        }
         Edit::Restore { backup, .. } => {
             let dir = recovery_dir(home, project, false)?.ok_or(EditError::Backup)?;
             let saved = load_backup(&dir, backup, project)?;
@@ -450,6 +489,7 @@ fn prepare(
         &before,
         &after,
         target.identity(),
+        matches!(edit, Edit::Reconcile { .. }),
         &sources,
         &delta,
         affected,
@@ -464,7 +504,7 @@ fn prepare(
             before,
             after,
             delta,
-            restore: matches!(edit, Edit::Restore { .. }),
+            restore: matches!(edit, Edit::Restore { .. } | Edit::Reconcile { .. }),
         },
         proposed,
     })
@@ -480,7 +520,7 @@ fn resolve(
     }
     let path = match edit {
         Edit::Codex { .. } => codex::PROJECT_PATH,
-        Edit::Restore { layer, backup } => {
+        Edit::Restore { layer, backup } | Edit::Reconcile { layer, backup } => {
             let dir = recovery_dir(home, project, false)?.ok_or(EditError::Backup)?;
             let stored = load_backup(&dir, backup, project)?;
             if *layer != stored.info.layer {
@@ -513,7 +553,7 @@ pub fn apply(
     let dir = recovery_dir(home, project, true)?.ok_or(EditError::Backup)?;
     let _recovery_lock = lock_recovery(&dir)?;
     let previous = list(home, project)?;
-    let info = save_backup(&dir, &target, &prepared.preview)?;
+    let info = save_backup(&dir, &target, &prepared, project)?;
     // Verify that a readable protected copy exists before touching the source.
     load_backup(&dir, &info.id, project)?;
     target.install(&prepared.proposed)?;

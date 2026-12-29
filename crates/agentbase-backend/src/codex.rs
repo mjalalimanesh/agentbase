@@ -72,7 +72,7 @@ impl Field {
             Self::Hooks => &["features", "hooks"],
         }
     }
-    fn find(self, root: &Item) -> Result<Option<&Item>, ()> {
+    pub(crate) fn find(self, root: &Item) -> Result<Option<&Item>, ()> {
         let mut current = root;
         for key in self.keys() {
             let table = current.as_table_like().ok_or(())?;

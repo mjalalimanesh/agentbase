@@ -80,7 +80,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 - [x] **1.31** Check missing dependencies, broken references, duplicate skills and conflicting rules. Label possible natural-language conflicts as hypotheses.
   - The [health tests](../crates/agentbase-backend/tests/health.rs) cover missing scripts, dangling links, duplicate files, shared aliases, competing rule policies and literal opposing instructions. The last check is a [limited hypothesis](health.md).
-- [ ] **1.32** Add history, diff, preview and restoration to each writable family. Exercise conflict resolution when the file has changed since capture.
+- [x] **1.32** Add history, diff, preview and restoration to each writable family. Exercise conflict resolution when the file has changed since capture.
+  - The [recovery exercise](settings.md#seeded-recovery-exercise) and [three-way undo tests](../crates/agentbase-backend/tests/edits.rs) verify preview, protected history, exact restore and preservation of unrelated edits to Claude Code JSON, hooks and Codex TOML. Same-field conflicts remain blocked.
 - [ ] **1.33** Verify recovery across interrupted multi-file updates. Show exactly which files changed, which were restored and which still need attention.
 
 ### 1.4 Capability and permission intelligence

@@ -3,12 +3,7 @@ use crate::edits::{Delta, EditError};
 use crate::json_file;
 use crate::local::Project;
 use crate::model::ResourceId;
-use jsonc_parser::{
-    Scanner,
-    ast::{Array, Object},
-    common::Ranged,
-    tokens::Token,
-};
+use jsonc_parser::{ast::Object, common::Ranged};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -70,40 +65,6 @@ fn prepend(output: &mut String, object: &Object<'_>, key: &str, value: &str) {
         ","
     };
     output.insert_str(object.start() + 1, &format!(r#""{key}":{value}{comma}"#));
-}
-
-// Delete the selected value and one separating comma, retaining comments and
-// whitespace around neighboring items, even if a comment contains a comma.
-fn remove(original: &str, array: &Array<'_>, position: usize) -> Result<String, EditError> {
-    let target = &array.elements[position];
-    let mut text = original.to_owned();
-    let start = target.end();
-    let end = array
-        .elements
-        .get(position + 1)
-        .map(|v| v.start())
-        .unwrap_or(array.end() - 1);
-    let mut scan = Scanner::new(&original[start..end], &Default::default());
-    let mut found = false;
-    while let Some(token) = scan.scan().map_err(|_| EditError::Unsupported)? {
-        if matches!(token, Token::Comma) {
-            text.remove(start + scan.token_start());
-            found = true;
-            break;
-        }
-    }
-    text.replace_range(target.start()..target.end(), "");
-    if !found && position > 0 {
-        let start = array.elements[position - 1].end();
-        let mut scan = Scanner::new(&original[start..target.start()], &Default::default());
-        while let Some(token) = scan.scan().map_err(|_| EditError::Unsupported)? {
-            if matches!(token, Token::Comma) {
-                text.remove(start + scan.token_start());
-                break;
-            }
-        }
-    }
-    Ok(text)
 }
 
 pub(crate) fn change(
@@ -211,9 +172,11 @@ pub(crate) fn change(
                     {
                         return Err(EditError::Unsupported);
                     }
-                    remove(original, groups, g)?
+                    json_file::remove(original, &groups.elements, g, groups.end())
+                        .map_err(|_| EditError::Unsupported)?
                 } else {
-                    remove(original, handlers, h)?
+                    json_file::remove(original, &handlers.elements, h, handlers.end())
+                        .map_err(|_| EditError::Unsupported)?
                 };
                 None
             };

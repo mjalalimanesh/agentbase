@@ -108,7 +108,7 @@ impl Error {
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::UnsafePath) => 403,
             #[cfg(target_os = "linux")]
-            Error::Edit(EditError::Conflict | EditError::NoChange) => 409,
+            Error::Edit(EditError::Conflict | EditError::Diverged | EditError::NoChange) => 409,
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::Unsupported | EditError::Script) => 422,
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,

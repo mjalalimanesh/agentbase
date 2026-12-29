@@ -69,6 +69,45 @@ fn check_object(obj: &Object<'_>) -> Result<(), SyntaxError> {
     Ok(())
 }
 
+// Delete the selected value and one separating comma, retaining comments and
+// whitespace around neighboring items, even if a comment contains a comma.
+#[cfg(target_os = "linux")]
+pub(crate) fn remove<T: jsonc_parser::common::Ranged>(
+    original: &str,
+    elements: &[T],
+    position: usize,
+    end: usize,
+) -> Result<String, SyntaxError> {
+    let target = &elements[position];
+    let mut text = original.to_owned();
+    let start = target.end();
+    let end = elements
+        .get(position + 1)
+        .map(|v| v.start())
+        .unwrap_or(end - 1);
+    let mut scan = Scanner::new(&original[start..end], &Default::default());
+    let mut found = false;
+    while let Some(token) = scan.scan().map_err(|_| SyntaxError::Invalid)? {
+        if matches!(token, Token::Comma) {
+            text.remove(start + scan.token_start());
+            found = true;
+            break;
+        }
+    }
+    text.replace_range(target.start()..target.end(), "");
+    if !found && position > 0 {
+        let start = elements[position - 1].end();
+        let mut scan = Scanner::new(&original[start..target.start()], &Default::default());
+        while let Some(token) = scan.scan().map_err(|_| SyntaxError::Invalid)? {
+            if matches!(token, Token::Comma) {
+                text.remove(start + scan.token_start());
+                break;
+            }
+        }
+    }
+    Ok(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
