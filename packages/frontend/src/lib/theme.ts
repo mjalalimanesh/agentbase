@@ -10,6 +10,11 @@ function getSystemTheme(): "light" | "dark" {
     : "light";
 }
 
+export function initTheme() {
+  const theme = localStorage.getItem(THEME_KEY);
+  applyThemeClass(theme === "dark" || theme === "light" ? theme : getSystemTheme());
+}
+
 function applyThemeClass(theme: "light" | "dark") {
   const root = document.documentElement;
   if (theme === "light") {
@@ -27,7 +32,9 @@ export function useInitTheme() {
   });
 
   useEffect(() => {
-    const preference = data?.preferences?.theme ?? "dark";
+    if (!data) return;
+    const preference = data.preferences?.theme ?? "system";
+    localStorage.setItem(THEME_KEY, preference);
 
     if (preference === "system") {
       applyThemeClass(getSystemTheme());

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
@@ -65,7 +66,9 @@ function Differences({ comparison, scan }: { comparison: Comparison; scan: Inven
 }
 
 function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapshots: Snapshot[] }) {
-  const [from, setFrom] = useState(snapshots[0].id);
+  const [params] = useSearchParams();
+  const requested = Number(params.get("from"));
+  const [from, setFrom] = useState(snapshots.find(s => s.id === requested)?.id ?? snapshots[0].id);
   const [to, setTo] = useState<number>();
   const compare = useMutation({ mutationFn: () => api.compareSnapshots(id, from, to) });
   const selector = (label: string, value: number | undefined, onChange: (n: number) => void) => (

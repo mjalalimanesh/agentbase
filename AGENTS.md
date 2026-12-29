@@ -34,7 +34,7 @@ Use Rust for new backend work. Reuse the React client, Fastify bridge and existi
 ## Current development setup
 
 - Vite on `localhost:5173` proxies `/api` and `/ws` to Fastify on `127.0.0.1:3742` by default. The CLI entry is `packages/backend/dist/index.js`. Production serves the frontend build with an SPA fallback. Check `HOST`, `PORT` and `SKILLHUB_FRONTEND_DIST` when troubleshooting.
-- The existing token lives at `~/.skillhub/token` with mode `0600`. The current server logs it at startup. Do not include startup output in reports. All existing `/api/*` endpoints except `/api/auth/token` and `/api/health` require `x-skillhub-token`. Existing WebSockets authenticate with `/ws?token=<token>`. Preserve these checks while migrating clients.
+- The existing token lives at `~/.skillhub/token` with mode `0600`. Keep it out of startup output. Do not include startup output in reports. All existing `/api/*` endpoints except `/api/auth/token` and `/api/health` require `x-skillhub-token`. Existing WebSockets authenticate with `/ws?token=<token>`. Preserve these checks while migrating clients.
 - Use `@/` for frontend imports. Route backend calls through `packages/frontend/src/lib/api.ts`. Keep shared UI state in `src/stores/app.ts` and server queries in React Query.
 - Legacy ESM imports use `.js` extensions. Routes live in `packages/backend/src/routes`, scanners and integrations in `src/services`. Review `trusted-dirs.ts` for writes and `mcp-client.ts` before changing live tool discovery.
 - Root npm build and dev scripts run version synchronization. Check the diff for unrelated package or lockfile changes. Build output is ignored. Keep generated `dist/`, `target/`, local databases and private session data out of commits.
@@ -58,4 +58,4 @@ npm run build
 node scripts/test-harnesses.mjs
 ```
 
-Run `npm run dev` for both existing servers or `npm run start` to build and start the current CLI. Neither command starts a Rust server. For UI changes, verify the affected workflow in the browser, including empty, loading, error and unknown states. For documentation changes, check relative links, checklist IDs and alignment between current behavior and planned features.
+Run `npm run dev` to build and select the Rust worker and start Vite and Fastify. Rebuild after Rust changes. The worker listens on private pipes. The inherited `npm run start` runs the standalone CLI and needs AGENTBASE_BIN for the new views. For UI changes, verify the affected workflow in the browser, including empty, loading, error and unknown states. For documentation changes, check relative links, checklist IDs and alignment between current behavior and planned features.

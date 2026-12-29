@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Inventory, ProjectSkill } from "@/lib/agentbase";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ProjectActivity } from "@/components/activity/ProjectActivity";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
 
@@ -147,6 +148,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
   const view = params.get("view");
   const items = [
     { id: "overview", label: "Overview", icon: Layers },
+    { id: "activity", label: "Activity", icon: Activity },
     { id: "sources", label: "Skill sources", icon: ListTree },
     { id: "settings", label: "Settings", icon: SlidersHorizontal },
     { id: "history", label: "History", icon: History },
@@ -169,6 +171,9 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
         <span>{inventory.isFetching ? "Scanning…" : `Scanned ${new Date(scan.observedAt).toLocaleString()}`}</span>
       </div>
       {selected === "overview" && <><ScanGaps scan={scan} />{children}</>}
+      {selected === "activity" && (result.historySupported
+        ? <ProjectActivity id={id} />
+        : <p className="text-sm text-ink-muted">Local streams are unavailable on this platform.</p>)}
       {selected === "sources" && <Sources scan={scan} />}
       {selected === "settings" && <ProjectSettings id={id} />}
       {selected === "history" && (result.historySupported

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -15,7 +16,7 @@ export function Layout() {
           key={location.pathname}
           className="max-w-6xl mx-auto px-4 py-5 sm:p-8 animate-in fade-in duration-200"
         >
-          <Outlet />
+          <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading view…</p>}><Outlet /></Suspense>
         </div>
       </main>
       <Toaster />

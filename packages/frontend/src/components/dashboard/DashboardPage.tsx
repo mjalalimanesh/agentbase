@@ -100,7 +100,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
+        title="Configuration library"
         description="Configuration paths can be shared. Installation and session status are unknown."
       />
 

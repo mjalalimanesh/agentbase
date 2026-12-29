@@ -20,7 +20,8 @@ try {
         await page.goto(path);
         await main.getByText(expected).first().waitFor();
       };
-      await show('/', 'Path matches');
+      await show('/', 'AgentBase backend is off');
+      await show('/library', 'Path matches');
       await show('/agents', 'DeepSeek Harness');
       await main.getByText(/Installation and session status are unknown/).waitFor();
       await show('/skills', 'shared-global');

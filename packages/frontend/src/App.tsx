@@ -1,39 +1,44 @@
-import { useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
+import { lazy, useEffect } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Layout } from "./components/layout/Layout";
-import DashboardPage from "./components/dashboard/DashboardPage";
-import AgentsPage from "./components/agents/AgentsPage";
-import ProjectsPage from "./components/projects/ProjectsPage";
-import ProjectDetailPage from "./components/projects/ProjectDetailPage";
-import SkillsPage from "./components/skills/SkillsPage";
-import SkillDetailPage from "./components/skills/SkillDetailPage";
-import MatrixPage from "./components/skills/MatrixPage";
-import StorePage from "./components/store/StorePage";
-import PluginsPage from "./components/plugins/PluginsPage";
-import McpPage from "./components/mcp/McpPage";
-import McpDetailPage from "./components/mcp/McpDetailPage";
-import SettingsPage from "./components/settings/SettingsPage";
-import MemoriesPage from "./components/memories/MemoriesPage";
-import AgentMemoriesPage from "./components/memories/AgentMemoriesPage";
-import MemoryDetailPage from "./components/memories/MemoryDetailPage";
-import InstructionsPage from "./components/instructions/InstructionsPage";
-import ProjectInstructionsPage from "./components/instructions/ProjectInstructionsPage";
-import InstructionDetailPage from "./components/instructions/InstructionDetailPage";
-import TemplatesPage from "./components/templates/TemplatesPage";
-import TemplateDetailPage from "./components/templates/TemplateDetailPage";
-import TemplateEditorPage from "./components/templates/TemplateEditorPage";
 import { api } from "./lib/api";
 import { useAppStore } from "./stores/app";
 import { useInitTheme } from "./lib/theme";
+
+import ActivityHome from "@/components/activity/ActivityHome";
+
+const DashboardPage = lazy(() => import("@/components/dashboard/DashboardPage"));
+const AgentsPage = lazy(() => import("@/components/agents/AgentsPage"));
+const ProjectsPage = lazy(() => import("@/components/projects/ProjectsPage"));
+const ProjectDetailPage = lazy(() => import("@/components/projects/ProjectDetailPage"));
+const SkillsPage = lazy(() => import("@/components/skills/SkillsPage"));
+const SkillDetailPage = lazy(() => import("@/components/skills/SkillDetailPage"));
+const MatrixPage = lazy(() => import("@/components/skills/MatrixPage"));
+const StorePage = lazy(() => import("@/components/store/StorePage"));
+const PluginsPage = lazy(() => import("@/components/plugins/PluginsPage"));
+const McpPage = lazy(() => import("@/components/mcp/McpPage"));
+const McpDetailPage = lazy(() => import("@/components/mcp/McpDetailPage"));
+const SettingsPage = lazy(() => import("@/components/settings/SettingsPage"));
+const MemoriesPage = lazy(() => import("@/components/memories/MemoriesPage"));
+const AgentMemoriesPage = lazy(() => import("@/components/memories/AgentMemoriesPage"));
+const MemoryDetailPage = lazy(() => import("@/components/memories/MemoryDetailPage"));
+const InstructionsPage = lazy(() => import("@/components/instructions/InstructionsPage"));
+const ProjectInstructionsPage = lazy(() => import("@/components/instructions/ProjectInstructionsPage"));
+const InstructionDetailPage = lazy(() => import("@/components/instructions/InstructionDetailPage"));
+const TemplatesPage = lazy(() => import("@/components/templates/TemplatesPage"));
+const TemplateDetailPage = lazy(() => import("@/components/templates/TemplateDetailPage"));
+const TemplateEditorPage = lazy(() => import("@/components/templates/TemplateEditorPage"));
 
 export default function App() {
   useInitTheme();
   const setAgents = useAppStore((s) => s.setAgents);
 
+  const { pathname } = useLocation();
   const { data } = useQuery({
     queryKey: ["agents"],
     queryFn: api.getAgents,
+    enabled: pathname !== "/",
   });
 
   useEffect(() => {
@@ -43,7 +48,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<DashboardPage />} />
+        <Route path="/" element={<ActivityHome />} />
+        <Route path="/library" element={<DashboardPage />} />
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectDetailPage />} />

@@ -56,6 +56,7 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 - [x] **E.3** Run a successful task and a failed task outside AgentBase in each runtime. Capture only consented metadata. Compare detected sessions, state transitions, tool outcomes and configuration links against the known actions.
   - [Offline exercise](runtime-experiment.md#controlled-exercise) used installed CLI clients against scripted responses in a loopback-only namespace. Both success and failure matched exit codes. Codex command execution was blocked in the nested sandbox. Configuration use remains unknown.
 - [ ] **E.4** Repeat with concurrent worktrees, a delegated task if supported, a collector restart and an offline interval. Replay duplicates and out-of-order events. Document missing evidence and stale-state behavior.
+  - Concurrent linked worktrees, interrupted pipe, collector restart, stale evidence, late evidence, duplicates and conflicts passed the [offline](runtime-experiment.md) and [storage](../crates/agentbase-backend/tests/activity.rs) checks. A real delegated task remains unverified.
 - [x] **E.5** Produce a redacted fixture and evidence table per runtime. Select, replace or narrow each integration. If only one works, ship a clearly scoped preview and keep the two-runtime milestone open.
   - [Redacted records](../crates/agentbase-backend/tests/fixtures/runtime-events.json) and [evidence table](runtime-experiment.md#controlled-exercise) support two narrowly scoped, explicitly piped adapters. [Tests](../crates/agentbase-backend/tests/activity.rs) recovered all eight controlled outcomes.
 
@@ -114,19 +115,29 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 3A · Runtime discovery and live visibility
 
-- [ ] **3A.1** Implement two validated adapters with opt-in setup and documented visibility limits. Observe sessions launched outside AgentBase.
+- [x] **3A.1** Implement two validated adapters with opt-in setup and documented visibility limits. Observe sessions launched outside AgentBase.
+  - Explicit [local pipe setup](activity.md) for single-run Codex and Claude Code output, checked with [offline fixtures](runtime-experiment.md) and two independent reader processes in [test-activity.mjs](../scripts/test-activity.mjs).
 - [ ] **3A.2** Correlate session IDs with projects, environments, worktrees, branches, processes and verified parents. Keep ambiguous matches unresolved.
+  - Project and worktree scope are part of each session ID. Piped records alone do not verify the producer process, working directory, branch or a parent.
 - [ ] **3A.3** Track running, idle, waiting, completed, failed and unknown states. Show last evidence time, disconnection and recovery. Test process reuse and concurrent sessions.
-- [ ] **3A.4** Build an activity-first home view with active sessions, attention items, recent events, errors and links to configuration. Preserve historical session records under the selected retention policy.
-- [ ] **Check 3A** Measure known launches detected per adapter, missed and duplicate sessions and incorrect statuses. Exercise the dashboard during a collector outage.
+  - The [reducer](../crates/agentbase-backend/src/activity/state.rs) orders evidence and tests stale, running, completed, failed, unknown, disconnected and resumed sessions. These two streams have no verified idle or waiting signal. No process identification is attempted.
+- [x] **3A.4** Build an activity-first home view with active sessions, attention items, recent events, errors and links to configuration. Preserve historical session records under the selected retention policy.
+  - [Activity home](../packages/frontend/src/components/activity/ActivityHome.tsx) and [project timeline](../packages/frontend/src/components/activity/ProjectActivity.tsx) passed the [browser suite](../scripts/test-activity-browser.mjs), including a service outage during a running session.
+- [x] **Check 3A** Measure known launches detected per adapter, missed and duplicate sessions and incorrect statuses. Exercise the dashboard during a collector outage.
+  - 4/4 Codex and 4/4 Claude Code starts, zero misses, duplicate sessions or incorrect terminal statuses in the [controlled exercise](runtime-experiment.md). The browser suite covers disconnect, replay, a failed tool, restored visibility and scoped deletion. No interactive coverage claim.
 
 ### 3B · Events and execution timelines
 
-- [ ] **3B.1** Normalize tool calls, commands, outcomes, errors, workspace changes and lifecycle events. Preserve safe source-specific fields, evidence quality, IDs and timestamps.
-- [ ] **3B.2** Handle late, duplicated, missing and out-of-order events, restarts and bounded storage. Test replay, schema upgrades, retention expiry and deletion.
-- [ ] **3B.3** Link snapshots to sessions with observation time and confirmed-use evidence where available. Test a settings change halfway through a run.
-- [ ] **3B.4** Add searchable timelines with filters for project, runtime, session, time, tool and outcome. Inspect individual steps and available durations, tokens and costs.
-- [ ] **Check 3B** Find a seeded failed tool call, explain missing intervals and verify the redacted timeline remains consistent after restart.
+- [x] **3B.1** Normalize tool calls, commands, outcomes, errors, workspace changes and lifecycle events. Preserve safe source-specific fields, evidence quality, IDs and timestamps.
+  - [Stream projection](../crates/agentbase-backend/src/activity/adapter.rs) retains lifecycle, tool categories, invocation and result evidence, observed command status, file change and error signals. Only selected CLI events are supported. Raw text stays outside storage.
+- [x] **3B.2** Handle late, duplicated, missing and out-of-order events, restarts and bounded storage. Test replay, schema upgrades, retention expiry and deletion.
+  - [Storage checks](../crates/agentbase-backend/tests/activity.rs) verify schema upgrade, restarts, atomic consent checks, duplicate and conflicting events, delayed evidence, 2,048-event and seven-day bounds and scoped deletion.
+- [x] **3B.3** Link snapshots to sessions with observation time and confirmed-use evidence where available. Test a settings change halfway through a run.
+  - [Integration check](../scripts/test-activity.mjs) changes a permission halfway through a run. Earlier and later events link to different saved observations. Actual loading remains unknown.
+- [x] **3B.4** Add searchable timelines with filters for project, runtime, session, time, tool and outcome. Inspect individual steps and available durations, tokens and costs.
+  - [Activity browser checks](../scripts/test-activity-browser.mjs) exercise project, runtime, session, time, tool, outcome and text filters and event details. [Adapter tests](../crates/agentbase-backend/tests/activity.rs) verify numeric usage and cost projection.
+- [x] **Check 3B** Find a seeded failed tool call, explain missing intervals and verify the redacted timeline remains consistent after restart.
+  - The browser exercise finds the failed Codex shell event and its linked snapshot after reader restart. An interrupted capture exposes a gap and a complete replay fills it. The API and SQLite tests check redaction and duplicate suppression.
 
 ### 3C · Security monitoring
 

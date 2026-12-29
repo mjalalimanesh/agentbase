@@ -1,3 +1,4 @@
+import type { Activity, ActivityOverview } from "@/lib/activity";
 import type { SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
@@ -52,6 +53,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  activityHome: () => request<ActivityOverview>("/api/agentbase/activity"),
+  activity: (project: string) => request<Activity>(projectEndpoint(project, "activity")),
+  activityConsent: (project: string, enabled: boolean) =>
+    request<{ enabled: boolean }>(projectEndpoint(project, "activity/consent"), {
+      method: "POST", body: JSON.stringify({ enabled, confirm: true }),
+    }),
+  deleteActivity: (project: string, through: number) =>
+    request<{ deleted: number }>(projectEndpoint(project, "activity"), {
+      method: "DELETE", body: JSON.stringify({ through, confirm: true }),
+    }),
   projectInventory: (project: string) =>
     request<InventoryResult>(projectEndpoint(project, "inventory")),
   projectSettings: (project: string) =>

@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { Button } from "@/components/ui/button";
 import { NavLink } from "react-router-dom";
 import {
+  Activity,
   LayoutDashboard,
   Menu,
   Bot,
@@ -32,7 +33,8 @@ const sections: { label: string; items: NavItem[] }[] = [
   {
     label: "Overview",
     items: [
-      { to: "/", icon: LayoutDashboard, label: "Dashboard" },
+      { to: "/", icon: Activity, label: "Activity" },
+      { to: "/library", icon: LayoutDashboard, label: "Library" },
       { to: "/agents", icon: Bot, label: "Agents" },
       { to: "/projects", icon: FolderOpen, label: "Projects" },
       { to: "/matrix", icon: Table2, label: "Skill Matrix" },
@@ -75,7 +77,7 @@ export function Sidebar() {
             <Navigation onSelect={() => setOpen(false)} />
           </DialogContent>
         </Dialog>
-        <span className="text-sm font-semibold">SkillHub Local</span>
+        <span className="text-sm font-semibold">AgentBase</span>
       </header>
     </>
   );
@@ -88,7 +90,7 @@ function Navigation({ onSelect }: { onSelect?: () => void }) {
     <>
       <div className="px-4 pt-5 pb-3">
         <h1 className="text-base font-bold text-ink tracking-tight">
-          SkillHub Local
+          AgentBase
         </h1>
       </div>
 

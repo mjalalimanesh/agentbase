@@ -16,19 +16,18 @@ AgentBase is a new product built with selected parts of SkillHub Local. It has n
 | 3 · Observability and security | Follow sessions, investigate failures and review evidence for risks |
 | 4 · Multi-agent systems | Trace delegation and diagnose workflows across runtimes |
 
-**Current status.** SkillHub Local remains the default CLI. The [opt-in Rust preview](docs/rust-backend.md) adds project skill sources, scan gaps and local snapshot comparisons to the existing React project page. The [delivery checklist](docs/plan.md) distinguishes verified work from future features.
+## Run AgentBase
 
-### Try the AgentBase preview
-
-Use Node 22 and stable Rust with edition 2024 support on Linux. From the source checkout run the following commands.
+Use Node 22, npm and stable Rust with edition 2024 support. The development server builds the [Rust worker](docs/rust-backend.md) automatically. Linux is the tested platform.
 
 ```sh
 npm ci
-cargo build --workspace --locked
-AGENTBASE_BIN="$PWD/target/debug/agentbase-backend" npm run dev
+npm run dev
 ```
 
-Open Projects, select a project, then choose **Skill sources** or **History**. A scan does not start an agent or save a snapshot. To check what changed, save a snapshot and compare it with current files. Stop the server and omit AGENTBASE_BIN to return to the original views. The published CLI distribution is unchanged.
+Open [localhost on port 5173](http://localhost:5173). Add the directory containing your projects in Settings. Use **Activity** to connect a [Codex or Claude Code session](docs/activity.md). Collection starts off. The **Library** contains the existing configuration dashboard. Open a project to inspect skill sources, review [settings and permission changes](docs/settings.md), save snapshots and recover supported edits. See the [delivery checklist](docs/plan.md) for coverage limits.
+
+The following section describes the inherited CLI. Its published package does not include the AgentBase worker.
 
 ## SkillHub Local
 
@@ -137,7 +136,7 @@ SkillHub binds to `127.0.0.1` and protects every API endpoint with a token gener
 
 - Every `/api/*` request (except `/api/auth/token` and `/api/health`) requires the header `x-skillhub-token: <token>`
 - WebSocket connections pass the token in the query string: `/ws?token=<token>`
-- The token is logged to stdout on startup
+- In this source checkout, the server keeps the token out of startup output
 
 This guards against malicious sites reaching the local server, since CORS does not block raw WebSocket or non-browser requests.
 
