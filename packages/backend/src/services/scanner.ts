@@ -2,7 +2,7 @@ import { readdir, stat, readFile, access, realpath } from "node:fs/promises";
 import { join, relative, resolve, dirname } from "node:path";
 import { platform } from "node:os";
 import { createHash } from "node:crypto";
-import matter from "gray-matter";
+import { readFrontmatter } from "./frontmatter.js";
 import { detectInstalledPlugins } from "./installed-plugins.js";
 import { detectMcpServers } from "./mcp-scanner.js";
 import { loadConfig } from "./plugins.js";
@@ -97,7 +97,7 @@ async function scanSkillDir(dir: string, depth = 0): Promise<SkillEntry[]> {
         // Found a SKILL.md — this is a skill directory
         try {
           const raw = await readFile(skillMdPath, "utf-8");
-          const { data: frontmatter, content } = matter(raw);
+          const { data: frontmatter, content } = readFrontmatter(raw);
           const description = (frontmatter.description as string) || content.split("\n").slice(0, 2).join(" ").trim();
 
           const hasScripts = await pathExists(join(childDir, "scripts"));

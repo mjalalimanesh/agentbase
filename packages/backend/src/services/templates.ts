@@ -1,7 +1,7 @@
 import { readFile, writeFile, readdir, mkdir, rm, access, stat } from "node:fs/promises";
 import { join, resolve, normalize, extname } from "node:path";
 import { homedir } from "node:os";
-import matter from "gray-matter";
+import { readFrontmatter, writeFrontmatter } from "./frontmatter.js";
 import { expandHome } from "./scanner.js";
 import { getTrustedDirs } from "./trusted-dirs.js";
 import { discoverProjects } from "./projects.js";
@@ -59,7 +59,7 @@ function serializeTemplate(template: {
   description: string;
   content: string;
 }): string {
-  return matter.stringify(template.content, {
+  return writeFrontmatter(template.content, {
     name: template.name,
     description: template.description,
   });
@@ -79,7 +79,7 @@ async function templatePath(id: string): Promise<string> {
 async function readCustomTemplate(filePath: string, fileName: string): Promise<Template | null> {
   try {
     const raw = await readFile(filePath, "utf-8");
-    const { data, content } = matter(raw);
+    const { data, content } = readFrontmatter(raw);
     return {
       id: fileName.replace(/\.md$/i, ""),
       name: (data.name as string) || fileName.replace(/\.md$/i, ""),

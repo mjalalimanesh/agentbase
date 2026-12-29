@@ -1,6 +1,10 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
+  Menu,
   Bot,
   FolderOpen,
   Package,
@@ -55,10 +59,33 @@ const sections: { label: string; items: NavItem[] }[] = [
 ];
 
 export function Sidebar() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <aside className="hidden md:flex w-56 h-screen bg-surface border-r border-line flex-col fixed left-0 top-0">
+        <Navigation />
+      </aside>
+      <header className="md:hidden flex items-center gap-3 bg-surface border-b border-line px-3 py-2">
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Open navigation"><Menu size={20} /></Button>
+          </DialogTrigger>
+          <DialogContent className="w-[min(90vw,22rem)] max-h-[90dvh] flex flex-col gap-0 p-0 bg-surface" aria-describedby={undefined}>
+            <DialogTitle className="sr-only">Navigation</DialogTitle>
+            <Navigation onSelect={() => setOpen(false)} />
+          </DialogContent>
+        </Dialog>
+        <span className="text-sm font-semibold">SkillHub Local</span>
+      </header>
+    </>
+  );
+}
+
+function Navigation({ onSelect }: { onSelect?: () => void }) {
   const wsConnected = useAppStore((s) => s.wsConnected);
 
   return (
-    <aside className="w-56 h-screen bg-surface border-r border-line flex flex-col fixed left-0 top-0">
+    <>
       <div className="px-4 pt-5 pb-3">
         <h1 className="text-base font-bold text-ink tracking-tight">
           SkillHub Local
@@ -74,6 +101,7 @@ export function Sidebar() {
             <div className="space-y-0.5">
               {section.items.map((item) => (
                 <NavLink
+                  onClick={onSelect}
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
@@ -107,11 +135,11 @@ export function Sidebar() {
               wsConnected ? "text-success" : "text-danger"
             )}
           >
-            {wsConnected ? "Live" : "Offline"}
+            {wsConnected ? "API connected" : "API offline"}
           </span>
         </div>
         <span className="text-[11px] text-ink-dim">v{__APP_VERSION__}</span>
       </div>
-    </aside>
+    </>
   );
 }

@@ -4,11 +4,10 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Bot, ChevronRight, CheckCircle2, XCircle, Puzzle, Cable } from "lucide-react";
 
 export default function AgentsPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["agents"],
     queryFn: api.getAgents,
   });
@@ -19,11 +18,18 @@ export default function AgentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Agents"
-        description="AI coding agents detected on your system."
+        description="These matches come from local paths, including shared directories. Installation and session status are unknown."
       />
 
       {isLoading ? (
         <div className="text-ink-dim">Loading agents...</div>
+      ) : isError ? (
+        <p role="alert" className="text-sm text-danger">
+          Could not scan configuration paths.{" "}
+          <button className="underline" onClick={() => refetch()}>Try again</button>
+        </p>
+      ) : agents.length === 0 ? (
+        <p className="text-sm text-ink-muted">No integrations to display.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {agents.map((agent) => (
@@ -81,10 +87,10 @@ function AgentCard({
           {agent.detected ? (
             <span>
               {agent.skillCount} skill{agent.skillCount !== 1 ? "s" : ""}{" "}
-              installed
+              found
             </span>
           ) : (
-            <span>Not detected</span>
+            <span>No matching path</span>
           )}
         </div>
 

@@ -10,10 +10,10 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       <Sidebar />
-      <main className="ml-56 min-h-screen">
+      <main className="md:ml-56 min-h-screen">
         <div
           key={location.pathname}
-          className="max-w-6xl mx-auto px-8 py-8 animate-in fade-in duration-200"
+          className="max-w-6xl mx-auto px-4 py-5 sm:p-8 animate-in fade-in duration-200"
         >
           <Outlet />
         </div>

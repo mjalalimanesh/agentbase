@@ -1,0 +1,41 @@
+# Integration coverage
+
+These results describe the local adapters in SkillHub Local 0.2.21, tested on Ubuntu 26.04 x86_64 with Node 22.24.0. No installed agent binaries, live servers or real user files were used. Runtime versions, actual loading, execution, installation and session status are **unknown for every row**. Windows and macOS behavior remains unverified.
+
+[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage.
+
+<!-- fixture-matrix -->
+
+| Integration | Project skill roots | Read | Write | Live MCP | Activity | Trace | Security |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP | Copy | Ask | — | — | — |
+| Codex | `.agents/skills` | Skills, memory, plugins, MCP | Copy | Ask | — | — | — |
+| OpenCode | `.agents/skills` | Skills, plugins, MCP | Copy | Ask | — | — | — |
+| Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
+| DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules | Copy | — | — | — | — |
+| Cursor | `.agents/skills` | Skills, rules, plugins, MCP | Copy | Ask | — | — | — |
+| Gemini CLI | `.agents/skills` | Skills, rules, memory, plugins, MCP | Copy | Ask | — | — | — |
+| GitHub Copilot | `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
+| Windsurf | `.windsurf/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |
+| Cline | `.agents/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |
+| Amp | `.agents/skills` | Skills | Copy | — | — | — | — |
+| Continue | `.continue/skills` | Skills, MCP | Copy | Ask | — | — | — |
+| Roo Code | `.roo/skills` | Skills | Copy | — | — | — | — |
+| Goose | `.goose/skills` | Skills | Copy | — | — | — | — |
+| Antigravity | `.agents/skills` | Skills | Copy | — | — | — | — |
+| Hermes Agent | `.hermes/skills` | Skills | Copy | — | — | — | — |
+| Zed | `.agents/skills` | Skills, MCP | Copy | Ask | — | — | — |
+| Warp | `.agents/skills` | Skills | Copy | — | — | — | — |
+
+<!-- fixture-matrix -->
+
+**Ask** indicates the existing client can request a live tool list for compatible declarations. A local command may run with inherited environment variables, or a remote endpoint may receive a request. Only choose Fetch tools or authorize a server you trust. None of the live transports were exercised against a real service. A dash means no tested integration for that signal. Application WebSocket events report SkillHub operations.
+
+## What was exercised
+
+- [Skills](../packages/backend/src/services/scanner.ts) come from directory bundles with a readable SKILL.md. Project and global sources can be shared. The legacy `detected` flag counts matching paths, including some shared roots. It cannot establish installation or activity. Primary paths and project precedence are checked separately from canonical file identity. DeepSeek Harness only accepts direct bundles. Its global .system directory is reserved.
+- [Harness checks](../scripts/test-harnesses.mjs) exercise Pi and DeepSeek Harness aliases, directory overrides, instruction writes, conflicting copies, mocked installation, removal and cleanup. Real CLI downloads, update support and third-party format compatibility remain unverified.
+- [Instruction rules](../packages/backend/src/services/instruction-scanner.ts) include a separate generic AGENTS.md row and tool IDs outside the skill registry. Copilot uses the legacy instruction ID `copilot`. [Memory sources](../packages/backend/src/services/memory-scanner.ts) include read-only Gemini chat previews. [Plugin detection](../packages/backend/src/services/installed-plugins.ts) looks for version directories containing skills. File presence does not verify package integrity.
+- [MCP discovery](../packages/backend/src/services/mcp-scanner.ts) reads selected JSON, JSONC and TOML sources. Malformed legacy inputs can disappear without a diagnostic. The [live client](../packages/backend/src/services/mcp-client.ts) supports stdio, HTTP and SSE subject to configuration and credentials. Authentication success, reliability of tool lists and permission enforcement remain unknown.
+
+See [verification](verification.md) for reproduction commands and the local API baseline.

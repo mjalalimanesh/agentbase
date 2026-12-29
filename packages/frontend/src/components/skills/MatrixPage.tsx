@@ -51,7 +51,7 @@ export default function MatrixPage() {
     <div className="space-y-6">
       <PageHeader
         title="Skill Matrix"
-        description="Cross-reference of skills across all detected agents."
+        description="Skills found in matching paths. A shared path can appear under several agents."
       />
 
       <Card className="overflow-auto p-0 max-h-[calc(100vh-12rem)]">
@@ -140,7 +140,7 @@ export default function MatrixPage() {
                   colSpan={agents.length + 1}
                   className="text-center py-12 text-ink-dim"
                 >
-                  No skills installed across any agent.
+                  No skills found.
                 </td>
               </tr>
             )}

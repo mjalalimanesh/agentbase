@@ -6,6 +6,7 @@ AgentBase is the next step for SkillHub Local. The goal is to connect what codin
 
 - [Product overview](docs/product.md) covers the vision, the four phases and how we will measure progress.
 - [Delivery checklist](docs/plan.md) tracks each task and its acceptance checks.
+- [Coverage matrix](docs/integrations.md) shows tested integrations and gaps. [Verification](docs/verification.md) describes the isolated checks.
 - [Contributor guide](AGENTS.md) explains the Rust migration, existing application contracts and verification commands.
 
 | Phase | Goal |

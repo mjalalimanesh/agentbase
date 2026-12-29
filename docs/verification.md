@@ -1,0 +1,37 @@
+# Migration checks
+
+From a clean checkout use Node 22, npm 10 and stable Rust with edition 2024, rustfmt and Clippy. The initial baseline was exercised on Ubuntu 26.04 x86_64 with Node 22.24.0, npm 10.9.9 and Rust 1.93.1.
+
+```sh
+npm ci
+npm run verify
+```
+
+Verification stops on the first failure. To isolate a step, use the following commands in order. Rebuild after edits to TypeScript. The tests import compiled services.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+npm --prefix packages/backend run typecheck
+npm --prefix packages/frontend run typecheck
+npm run build
+node scripts/test-harnesses.mjs
+node scripts/test-inventory.mjs
+node scripts/test-contracts.mjs
+node scripts/check-docs.mjs
+```
+
+For production browser workflows, run `npx playwright install chromium` once, then `npm run verify:browser` after building. Playwright is development-only. The [browser suite](../scripts/test-browser.mjs) checks navigation, API recovery, project selection and the primary resource views at desktop and narrow widths. Browser network requests are restricted to the fixture server.
+
+Each test process creates and removes its own temporary home. CLI checks require an ephemeral loopback port and discard the CLI's startup output. [Fixtures](../scripts/lib/fixtures.mjs) cover every project skill root, shared aliases, missing targets, duplicate names, malformed metadata, overrides and several resource families. The [inventory test](../scripts/test-inventory.mjs) checks expected consumers, source counts and the [coverage matrix](integrations.md). To update the table after a reviewed change, run `node scripts/test-inventory.mjs --write` and inspect the diff. The [harness](../scripts/test-harnesses.mjs) injects a fake skills runner. The [CLI suite](../scripts/test-contracts.mjs) loads [process and fetch mocks](../scripts/lib/mock-external.mjs). No credentials, agent launches or downloads are needed after dependencies are installed.
+
+## Legacy contract held by the CLI suite
+
+- `node packages/backend/dist/index.js` uses HOST and PORT, defaulting to 127.0.0.1 and 3742. It writes a PID under the isolated home and removes it on SIGTERM. Production serves the frontend and SPA fallback on non-API paths. Unknown API paths return 404.
+- A loopback bind rejects foreign Host headers with 403. Only health and the legacy token bootstrap are public under /api. Use the existing x-skillhub-token header for other routes. Missing or invalid credentials return 401. The generated token file is mode 0600 on Unix. Never paste startup output into a report.
+- Projects are immediate child directories with files, subject to skips and a 200-project limit. The path-derived ID selects project content. Duplicate configured roots can repeat legacy results. A matching project skill takes precedence over a same-name global skill when selected. Without a project, lookup tries the global copy first.
+- Skills and agents supply the compatibility matrix. Installed plugins, memories, instructions and MCP declarations are independent requests. The fixture locks in 400 for missing paths, 403 for a disallowed path and 404 for missing records. Older scanners can silently skip malformed files. Store requests use mocked search, trending and curated data.
+- The existing /ws handshake requires the legacy token query parameter. The test observes connected, remove and done with progress 100. These events describe application operations. Never infer a runtime action, load or live session from them.
+
+The [recorded baseline](plan.md#phase-0--preserve-the-working-product) includes a Node 22 failure when copying a staged DeepSeek bundle onto the directory reserved by the installer. The regression suite now requires successful copies, a single winner for concurrent installs, refusal of existing and late symlink targets, cleanup on failure and no remaining staging directories. Windows batch behavior needs a separate Windows run.

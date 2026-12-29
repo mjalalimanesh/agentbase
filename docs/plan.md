@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is the existing application and its migration baseline. Phases 1–4 are the full product. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Reproduce and resolve 0.4a, finish the Phase 0 baseline, then build the first read-only Rust adapter and run the runtime experiment during Phase 1. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
+**Start here.** Build the first read-only Rust adapter and run the runtime experiment during Phase 1. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
 
 ## Phase 0 — Preserve the working product
 
@@ -11,12 +11,18 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
 - [x] **0.3** Add a Rust workspace and a backend library with tests separating configuration, installation and session evidence.
 - [x] **0.4** Build the existing app in a clean checkout. Run the harness regression checks and both TypeScript checks. Record the OS, versions and any existing failures.
   - Baseline on Ubuntu 26.04 x86_64, Node 22.24.0, npm 10.9.9, clean source archive of `2b856cf`. Both package typechecks and the production build passed. The first seven harness checks passed. Check eight failed before the remaining checks could run.
-- [ ] **0.4a** Resolve the existing DeepSeek staging failure at [test-harnesses.mjs line 167](../scripts/test-harnesses.mjs#L167). On Node 22.24.0 and 22.22.1, the [installer](../packages/backend/src/services/skill-operations.ts) reserves the target directory and the subsequent copy returns `EEXIST`. Preserve concurrent-install and existing-target protections. Rebuild and run the entire harness.
-- [ ] **0.5** Inventory each integration against discovery, read, write, live tool query, activity, tracing and security signals. Publish the initial matrix with tested versions, evidence sources, consent requirements and unknowns.
-- [ ] **0.6** Capture synthetic project and home fixtures for native and shared directories, overrides, symlinks, malformed input, duplicate paths and missing files. Add an explicit regression for shared configuration being mistaken for an installed or active agent.
-- [ ] **0.7** Record contracts for CLI startup, authentication, project selection, API errors and WebSocket events. Smoke-test skills, store, matrix, plugins, memories, instructions and MCP without real downloads or credentials.
-- [ ] **0.8** Set up repeatable checks for Rust formatting, Clippy, tests, TypeScript and the regression harness. Document how to reproduce failures locally.
-- [ ] **Exit 0** Demonstrate the current workflows in isolated homes and keep their expected outputs available for Rust parity checks.
+- [x] **0.4a** Resolve the existing DeepSeek staging failure at [test-harnesses.mjs line 167](../scripts/test-harnesses.mjs#L167). On Node 22.24.0 and 22.22.1, the [installer](../packages/backend/src/services/skill-operations.ts) reserves the target directory and the subsequent copy returns `EEXIST`. Preserve concurrent-install and existing-target protections. Rebuild and run the entire harness.
+  - Reproduced on Node 22.24.0. Rebuilt and passed all 16 Linux harness checks, including a synchronized race, symlink refusal and cleanup after a broken copy.
+- [x] **0.5** Inventory each integration against discovery, read, write, live tool query, activity, tracing and security signals. Publish the initial matrix with tested versions, evidence sources, consent requirements and unknowns.
+  - [Coverage matrix](integrations.md) verified against all 18 definitions by [test-inventory.mjs](../scripts/test-inventory.mjs).
+- [x] **0.6** Capture synthetic project and home fixtures for native and shared directories, overrides, symlinks, malformed input, duplicate paths and missing files. Add an explicit regression for shared configuration being mistaken for an installed or active agent.
+  - [Shared fixtures](../scripts/lib/fixtures.mjs) and the inventory test pin legacy path matching. Rust tests in [lib.rs](../crates/agentbase-backend/src/lib.rs) keep installation and session status unknown.
+- [x] **0.7** Record contracts for CLI startup, authentication, project selection, API errors and WebSocket events. Smoke-test skills, store, matrix, plugins, memories, instructions and MCP without real downloads or credentials.
+  - [CLI contract tests](../scripts/test-contracts.mjs) and [Chromium workflows](../scripts/test-browser.mjs) passed against a temporary home. See the [contract](verification.md#legacy-contract-held-by-the-cli-suite).
+- [x] **0.8** Set up repeatable checks for Rust formatting, Clippy, tests, TypeScript and the regression harness. Document how to reproduce failures locally.
+  - [Reproduction guide](verification.md) verified with `npm run verify` on Linux.
+- [x] **Exit 0** Demonstrate the current workflows in isolated homes and keep their expected outputs available for Rust parity checks.
+  - Isolated CLI and UI suites passed. [Expected scanner results](../scripts/test-inventory.mjs) and [test inputs](../scripts/lib/fixtures.mjs) are reusable for parity. No claims for other operating systems or real runtimes.
 
 ## Phase 1 — Complete context and configuration management
 

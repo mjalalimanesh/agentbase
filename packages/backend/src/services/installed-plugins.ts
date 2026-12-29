@@ -1,7 +1,7 @@
 import { readdir, readFile, access } from "node:fs/promises";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import matter from "gray-matter";
+import { readFrontmatter } from "./frontmatter.js";
 
 export interface PluginSkill {
   name: string;
@@ -91,7 +91,7 @@ async function findSkillsInDir(dir: string, depth = 0): Promise<PluginSkill[]> {
       if (await pathExists(skillMdPath)) {
         try {
           const raw = await readFile(skillMdPath, "utf-8");
-          const { data: frontmatter, content } = matter(raw);
+          const { data: frontmatter, content } = readFrontmatter(raw);
           const description = (frontmatter.description as string) || content.split("\n").slice(0, 2).join(" ").trim();
 
           skills.push({
@@ -169,7 +169,7 @@ async function detectPluginsForAgent(config: PluginDirConfig): Promise<Installed
                 if (await pathExists(metaPath)) {
                   try {
                     const raw = await readFile(metaPath, "utf-8");
-                    const { data } = matter(raw);
+                    const { data } = readFrontmatter(raw);
                     description = (data.description as string) || (data.name as string);
                     if (!version && data.version) version = data.version as string;
                     break;

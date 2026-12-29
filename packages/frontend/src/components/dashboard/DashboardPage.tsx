@@ -101,13 +101,13 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Overview of your agents and their context."
+        description="Configuration paths can be shared. Installation and session status are unknown."
       />
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatCard
           icon={<Bot size={18} />}
-          label="Agents Detected"
+          label="Path matches"
           value={detectedAgents.length}
           accent="accent"
           to="/agents"
@@ -179,7 +179,7 @@ export default function DashboardPage() {
               );
             })}
             {detectedAgents.length === 0 && (
-              <p className="text-sm text-ink-dim">No agents detected yet.</p>
+              <p className="text-sm text-ink-dim">No agent configuration paths found.</p>
             )}
           </div>
         </Card>

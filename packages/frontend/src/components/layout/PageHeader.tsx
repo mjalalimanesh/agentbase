@@ -18,7 +18,7 @@ export function PageHeader({
   return (
     <div className={cn("mb-6", className)}>
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav className="flex items-center gap-1.5 text-xs text-ink-dim mb-3">
+        <nav className="flex flex-wrap items-center gap-1.5 text-xs [overflow-wrap:anywhere] text-ink-dim mb-3">
           {breadcrumbs.map((crumb, i) => (
             <span key={i} className="flex items-center gap-1.5">
               {i > 0 && <span className="text-ink-dim">/</span>}
@@ -36,8 +36,8 @@ export function PageHeader({
           ))}
         </nav>
       )}
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <h1 className="text-2xl font-bold text-ink tracking-tight">{title}</h1>
           {description && (
             <p className="text-sm text-ink-muted mt-1">{description}</p>
