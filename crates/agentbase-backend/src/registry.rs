@@ -80,8 +80,8 @@ const fn integration(
             _ => &[Write::Copy],
         },
         live_mcp,
-        activity: false,
-        trace: false,
+        activity: matches!(id, Runtime::Codex | Runtime::ClaudeCode),
+        trace: matches!(id, Runtime::Codex | Runtime::ClaudeCode),
         security: false,
     }
 }
@@ -131,11 +131,9 @@ mod tests {
         assert_eq!(ids.len(), 18);
         assert_eq!(ids.len(), REGISTRY.len());
         assert_eq!(REGISTRY.iter().filter(|r| r.live_mcp).count(), 11);
-        assert!(
-            REGISTRY
-                .iter()
-                .all(|r| !r.activity && !r.trace && !r.security)
-        );
+        assert!(REGISTRY.iter().all(|r| !r.security));
+        assert_eq!(REGISTRY.iter().filter(|r| r.activity).count(), 2);
+        assert_eq!(REGISTRY.iter().filter(|r| r.trace).count(), 2);
         // A future parser can read a declaration without supporting any write or probe.
         let read_only = Integration {
             write: &[],

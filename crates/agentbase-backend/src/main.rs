@@ -1,6 +1,7 @@
 //! One request per process over private pipes owned by the authenticated host.
 //! No listener, command-line paths, prompts, credentials or diagnostics.
 #![forbid(unsafe_code)]
+mod observe;
 
 use agentbase_backend::{
     comparison::compare,
@@ -25,6 +26,10 @@ use thiserror::Error;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "action", deny_unknown_fields)]
 enum Request {
+    Overview {
+        version: u8,
+        roots: Vec<(PathBuf, PathBuf)>,
+    },
     Registry {
         version: u8,
     },
@@ -57,6 +62,13 @@ enum Operation {
         id: String,
     },
     History {},
+    Activity {},
+    ActivityConsent {
+        enabled: bool,
+    },
+    PurgeActivity {
+        through: i64,
+    },
     Capture {},
     Compare {
         from: i64,
@@ -100,6 +112,20 @@ impl Error {
 
 fn handle(request: Request) -> Result<Value, Error> {
     let (root, op) = match request {
+        Request::Overview { version: 1, roots } if roots.len() <= 200 => {
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .ok_or(StoreError::UnsafePath)?;
+            let now = now_ms()?;
+            let rows: Vec<_> = roots
+                .into_iter()
+                .map(|(parent, project)| {
+                    let root = Project::open(&parent, &project).ok()?;
+                    agentbase_backend::activity::overview(&home, &root, now).ok()
+                })
+                .collect();
+            return Ok(json!({"observedAt": now, "rows": rows}));
+        }
         Request::Registry { version: 1 } => return Ok(json!(REGISTRY)),
         Request::Project {
             version: 1,
@@ -140,6 +166,11 @@ fn handle(request: Request) -> Result<Value, Error> {
     let now = now_ms()?;
     match op {
         Operation::History {} => Ok(json!(store.list(now)?)),
+        Operation::Activity {} => Ok(json!(store.activity(now)?)),
+        Operation::ActivityConsent { enabled } => Ok(json!(store.set_activity_consent(enabled)?)),
+        Operation::PurgeActivity { through } if through > 0 => {
+            Ok(json!({ "deleted":store.purge_activity(through)? }))
+        }
         Operation::Capture {} => {
             let inventory = inventory::scan(&root)?;
             let saved = store.save(
@@ -164,6 +195,17 @@ fn handle(request: Request) -> Result<Value, Error> {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().unwrap_or_default())
+        .collect();
+    if !args.is_empty() {
+        if let Err(message) = observe::run(&args) {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+        return;
+    }
     const LIMIT: u64 = 1024 * 1024;
     let mut input = Vec::new();
     let result = match io::stdin().take(LIMIT + 1).read_to_end(&mut input) {

@@ -18,8 +18,23 @@ fn fingerprint(domain: &str, parts: &[&[u8]]) -> String {
 macro_rules! identity {
     ($name:ident, $domain:literal) => {
         #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-        #[serde(transparent)]
+        #[serde(try_from = "String")]
         pub struct $name(String);
+
+        impl TryFrom<String> for $name {
+            type Error = &'static str;
+            fn try_from(value: String) -> Result<Self, Self::Error> {
+                if value.len() == 64
+                    && value
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+                {
+                    Ok(Self(value))
+                } else {
+                    Err("Invalid local identifier")
+                }
+            }
+        }
 
         impl $name {
             pub(crate) fn derive(parts: &[&[u8]]) -> Self {

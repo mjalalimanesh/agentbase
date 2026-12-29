@@ -11,7 +11,7 @@ export async function checkCoverage(rows) {
     ...rows.map(r => '| ' + [
       r.name, r.projectRoots.map(root => '`' + root + '`').join(', '),
       r.read.join(', '), r.write.join(', '), r.liveMcp ? 'Ask' : '—',
-      r.activity ? 'Yes' : '—', r.trace ? 'Yes' : '—', r.security ? 'Yes' : '—',
+      r.activity ? 'Pipe' : '—', r.trace ? 'Selected events' : '—', r.security ? 'Yes' : '—',
     ].join(' | ') + ' |'),
   ].join('\n');
   const marker = '<!-- fixture-matrix -->';

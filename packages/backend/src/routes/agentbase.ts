@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { AgentBaseError, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
+import { AgentBaseError, activityOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
 
 const loopback = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "::ffff:127.0.0.1"]);
 const path = "/api/agentbase/projects/:id";
@@ -33,6 +33,10 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     }
   });
 
+  app.get("/api/agentbase/activity", async (_req, reply) => {
+    try { return await activityOverview(); }
+    catch { return reply.code(503).send({ error: "Activity unavailable" }); }
+  });
   app.get(path + "/inventory", async (req: ProjectRequest, reply) => {
     if (!agentBaseEnabled) return { enabled: false };
     return run(req, reply, { type: "inventory" });
@@ -56,6 +60,21 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "Confirm the recovery copy to delete" });
     }
     return run(req, reply, { type: "deleteBackup", id });
+  });
+  app.get(path + "/activity", async (req: ProjectRequest, reply) => run(req, reply, { type: "activity" }));
+  app.post(path + "/activity/consent", async (req: ProjectRequest, reply) => {
+    const { enabled, confirm } = (req.body ?? {}) as { enabled?: unknown; confirm?: unknown };
+    if (typeof enabled !== "boolean" || confirm !== true) {
+      return reply.code(400).send({ error: "Confirm the activity collection setting" });
+    }
+    return run(req, reply, { type: "activityConsent", enabled });
+  });
+  app.delete(path + "/activity", async (req: ProjectRequest, reply) => {
+    const { through, confirm } = (req.body ?? {}) as { through?: unknown; confirm?: unknown };
+    if (!isId(through) || confirm !== true) {
+      return reply.code(400).send({ error: "Confirm the activity to delete" });
+    }
+    return run(req, reply, { type: "purgeActivity", through });
   });
   app.get(path + "/history", async (req: ProjectRequest, reply) => run(req, reply, { type: "history" }));
   app.post(path + "/history", async (req: ProjectRequest, reply) => {

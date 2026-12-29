@@ -152,11 +152,10 @@ if (isProduction) {
 try {
   const address = await app.listen({ port: PORT, host: HOST });
   await writePidFile();
-  console.log(`\n  SkillHub Local running at ${address}`);
+  console.log(`\n  AgentBase running at ${address}`);
   if (!hostPinningEnabled) {
     console.log(`  Warning: HOST=${HOST} is not loopback — Host pinning is disabled.`);
   }
-  console.log(`  Access token: ${authToken}\n`);
 } catch (err) {
   if ((err as NodeJS.ErrnoException | undefined)?.code !== "EADDRINUSE") throw err;
 

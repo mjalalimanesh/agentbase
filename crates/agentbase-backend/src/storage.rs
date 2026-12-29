@@ -22,6 +22,8 @@ pub enum StoreError {
     Missing,
     #[error("Workspace mismatch")]
     WrongWorkspace,
+    #[error("Activity collection is off or permission has changed")]
+    ConsentRequired,
 }
 
 #[cfg(unix)]
@@ -129,10 +131,16 @@ impl Store {
                             PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY;",
         )?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        match tx.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? {
-            0 => tx.execute_batch(include_str!("schema/001.sql"))?,
-            1 => (),
-            _ => return Err(StoreError::Schema),
+        let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        let migrations = [
+            include_str!("schema/001.sql"),
+            include_str!("schema/002.sql"),
+        ];
+        if !(0..=migrations.len() as i64).contains(&version) {
+            return Err(StoreError::Schema);
+        }
+        for migration in &migrations[version as usize..] {
+            tx.execute_batch(migration)?;
         }
         tx.commit()?;
         Ok(Self {

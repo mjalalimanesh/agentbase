@@ -2,8 +2,11 @@
 //! This module never launches, enumerates or attaches to a runtime.
 mod adapter;
 mod state;
+mod store;
 pub use adapter::{Adapter, AdapterError};
 pub use state::{SessionState, Status, summarize};
+pub use store::{Activity, Consent, Entry, MAX_EVENTS, RETENTION_MS};
+pub use store::{Overview, overview};
 
 use crate::model::{ResourceId, Session};
 use serde::{Deserialize, Serialize};

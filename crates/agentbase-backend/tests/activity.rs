@@ -175,3 +175,165 @@ fn project_scope_explicit_session_and_numeric_usage_only() {
     assert!(!serde_json::to_string(&result).unwrap().contains("PRIVATE"));
     assert!(Adapter::new(Runtime::Opencode, workspace()).is_err());
 }
+
+#[cfg(unix)]
+mod storage {
+    use super::*;
+    use agentbase_backend::{
+        activity::{MAX_EVENTS, RETENTION_MS},
+        storage::{Store, StoreError},
+    };
+    use tempfile::tempdir;
+
+    #[test]
+    fn restart_replay_expiry_revocation_and_deletion() {
+        let home = tempdir().unwrap();
+        let home = home.path();
+        let ws = workspace();
+        let stream = events("codex-repeat");
+        let mut store = Store::open(home, &ws).unwrap();
+        assert!(matches!(
+            store.activity_permission(),
+            Err(StoreError::ConsentRequired)
+        ));
+        let permission = store.set_activity_consent(true).unwrap();
+        assert_eq!(
+            store.append_events(permission, &stream[..2], 120).unwrap(),
+            2
+        );
+        drop(store);
+        let mut store = Store::open(home, &ws).unwrap();
+        assert!(store.activity(90_000).unwrap().sessions[0].stale);
+        let mut replay = stream.clone();
+        for e in &mut replay {
+            e.received_at += 90_000;
+        }
+        assert_eq!(
+            store.append_events(permission, &replay, 91_000).unwrap(),
+            stream.len() - 2
+        );
+        let view = store.activity(92_000).unwrap();
+        assert_eq!(view.sessions[0].status, Status::Completed);
+        assert_eq!(view.entries.last().unwrap().event.received_at, 100);
+        let cutoff = view.entries[0].id;
+        let incoming = events("claude-fail");
+        store
+            .append_events(permission, &incoming[..1], 93_000)
+            .unwrap();
+        assert_eq!(store.purge_activity(cutoff).unwrap(), stream.len());
+        assert_eq!(store.activity(200).unwrap().entries.len(), 1);
+        store.set_activity_consent(false).unwrap();
+        store.set_activity_consent(true).unwrap();
+        assert!(matches!(
+            store.append_events(permission, &incoming, 500),
+            Err(StoreError::ConsentRequired)
+        ));
+        assert!(store.activity(300).unwrap().sessions[0].disconnected);
+        assert!(
+            store
+                .activity(RETENTION_MS + 501)
+                .unwrap()
+                .entries
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn delayed_terminal_replaces_disconnect_but_conflicting_outcomes_stay_unknown() {
+        let home = tempdir().unwrap();
+        let mut store = Store::open(home.path(), &workspace()).unwrap();
+        let consent = store.set_activity_consent(true).unwrap();
+        let full = events("claude-ok");
+        let mut early = full.clone();
+        early[3].kind = Kind::Disconnected;
+        early[3].outcome = Outcome::Unknown;
+        store.append_events(consent, &early, 300).unwrap();
+        assert!(store.activity(300).unwrap().sessions[0].disconnected);
+        store.append_events(consent, &full, 400).unwrap();
+        let resumed = store.activity(400).unwrap();
+        assert_eq!(resumed.sessions[0].status, Status::Completed);
+        assert_eq!(resumed.entries.len(), 4);
+        early[3].kind = Kind::Ended;
+        early[3].outcome = Outcome::Failed;
+        store.append_events(consent, &early, 500).unwrap();
+        let conflict = store.activity(500).unwrap();
+        assert!(conflict.sessions[0].conflict);
+        assert_eq!(conflict.sessions[0].status, Status::Unknown);
+    }
+
+    #[test]
+    fn cap_count_reject_cross_project_and_drop_sensitive_values_before_sqlite() {
+        let home = tempdir().unwrap();
+        let ws = workspace();
+        let mut store = Store::open(home.path(), &ws).unwrap();
+        let consent = store.set_activity_consent(true).unwrap();
+        let mut adapter = Adapter::new(Runtime::Codex, ws.clone()).unwrap();
+        let mut rows = adapter
+            .ingest(br#"{"type":"thread.started","thread_id":"PRIVATE-1"}"#, 0)
+            .unwrap();
+        for i in 1..=MAX_EVENTS {
+            rows.extend(
+                adapter
+                    .ingest(br#"{"type":"error","message":"PRIVATE-2"}"#, i as u64)
+                    .unwrap(),
+            );
+        }
+        store
+            .append_events(consent, &rows, MAX_EVENTS as u64)
+            .unwrap();
+        let retained = store.activity(MAX_EVENTS as u64).unwrap();
+        assert_eq!(retained.entries.len(), MAX_EVENTS);
+        assert_eq!(retained.sessions[0].gaps, 1);
+        let mut foreign = events("claude-ok");
+        foreign[1].session.workspace = Workspace::new(Path::new("/foreign"), None);
+        assert!(matches!(
+            store.append_events(consent, &foreign, 5000),
+            Err(StoreError::WrongWorkspace)
+        ));
+        assert_eq!(store.activity(5000).unwrap().sessions.len(), 1);
+        let db = home
+            .path()
+            .join(".skillhub/agentbase")
+            .join(ws.resource("storage/v1").as_str())
+            .join("history.sqlite3");
+        let raw = std::fs::read(db).unwrap();
+        assert!(!raw.windows(7).any(|window| window == b"PRIVATE"));
+    }
+
+    #[test]
+    fn upgrade_snapshot_only_database_and_link_nearest_earlier_observation() {
+        let home = tempdir().unwrap();
+        let ws = workspace();
+        let dir = agentbase_backend::storage::private_dir(
+            home.path(),
+            &[".skillhub", "agentbase", ws.resource("storage/v1").as_str()],
+        )
+        .unwrap();
+        let db = dir.join("history.sqlite3");
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(db, std::fs::Permissions::from_mode(0o600)).unwrap();
+        conn.execute_batch(include_str!("../src/schema/001.sql"))
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO snapshots(observed_at,resources,incomplete,payload) VALUES
+            (99,0,0,'{}'),(102,0,0,'{}'),(105,0,0,'{}')",
+        )
+        .unwrap();
+        drop(conn);
+        let mut store = Store::open(home.path(), &ws).unwrap();
+        assert_eq!(store.list(300).unwrap().len(), 3);
+        let permission = store.set_activity_consent(true).unwrap();
+        store
+            .append_events(permission, &events("claude-ok"), 300)
+            .unwrap();
+        let linked = store.activity(300).unwrap();
+        assert_eq!(linked.entries[3].snapshot_id, Some(1));
+        assert_eq!(linked.entries[0].snapshot_id, Some(2));
+        assert_eq!(linked.entries[0].snapshot_at, Some(102));
+        store.purge_history(1).unwrap();
+        let view = store.activity(300).unwrap();
+        assert_eq!(view.entries[3].snapshot_id, None);
+        assert_eq!(view.entries[0].snapshot_id, Some(2));
+    }
+}

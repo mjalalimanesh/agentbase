@@ -143,7 +143,7 @@ impl Snapshot {
     }
 }
 
-fn prune(tx: &Transaction<'_>, now: u64) -> Result<(), StoreError> {
+pub(crate) fn prune(tx: &Transaction<'_>, now: u64) -> Result<(), StoreError> {
     tx.execute(
         "DELETE FROM snapshots WHERE observed_at < ?1 OR id IN
                 (SELECT id FROM snapshots ORDER BY id DESC LIMIT -1 OFFSET ?2)",

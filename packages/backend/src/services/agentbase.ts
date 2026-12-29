@@ -16,6 +16,9 @@ let running = 0;
 
 export type ProjectOperation =
   | { type: "inventory" | "history" | "capture" | "settings" | "backups" }
+  | { type: "activity" }
+  | { type: "activityConsent"; enabled: boolean }
+  | { type: "purgeActivity"; through: number }
   | { type: "previewEdit"; edit: unknown }
   | { type: "applyEdit"; edit: unknown; token: string }
   | { type: "deleteBackup"; id: string }
@@ -88,4 +91,22 @@ export async function projectOperation(id: string, operation: ProjectOperation) 
     throw new AgentBaseError(403, "Project directory is not trusted");
   }
   return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }));
+}
+
+export async function activityOverview() {
+  if (!agentBaseEnabled) return { enabled: false };
+  const { projectDirs } = await loadConfig();
+  const trusted = new Set(await getTrustedDirs());
+  const projects = [...new Map((await discoverProjects(projectDirs || [])).map(p => [p.path, p])).values()];
+  const allowed = projects.filter(p => trusted.has(dirname(p.path)) &&
+    projects.filter(other => other.id === p.id).length === 1);
+  const roots = allowed.map(p => [dirname(p.path), p.path]);
+  const result = await runWorker(JSON.stringify({ version: 1, action: "overview", roots })) as {
+    observedAt: number; rows: unknown[];
+  };
+  if (!Array.isArray(result.rows) || result.rows.length !== allowed.length) throw unavailable();
+  return {
+    enabled: true, observedAt: result.observedAt, excluded: projects.length - allowed.length,
+    projects: allowed.map(({ id, name }, i) => ({ id, name, activity: result.rows[i] })),
+  };
 }
