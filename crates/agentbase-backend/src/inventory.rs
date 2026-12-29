@@ -1,7 +1,7 @@
 //! Passive project skill adapter. Group roots before walking them, then attach
 //! consumers to canonical files. A declaration cannot verify a running session.
 use crate::local::{LocalError, Project, now_ms, read_small, relative_name};
-use crate::model::{Consumer, Resource, Workspace};
+use crate::model::{Consumer, ContentId, Resource, Workspace};
 use crate::registry::{REGISTRY, Runtime, SHARED};
 use crate::{Presence, Signal};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ const MAX_BUNDLES: usize = 1000;
 const MAX_FILE: u64 = 1024 * 1024;
 const MAX_GAPS: usize = 100;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Inventory {
     pub workspace: Workspace,
@@ -27,16 +27,18 @@ pub struct Inventory {
     pub truncated: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Skill {
     pub resource: Resource,
+    #[serde(skip_serializing)]
+    pub content_id: ContentId,
     pub has_scripts: bool,
     pub has_assets: bool,
     pub has_references: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Gap {
     pub path: String,
     pub reason: Reason,
@@ -258,6 +260,7 @@ impl Scan<'_> {
             self.skills.insert(
                 source.clone(),
                 Skill {
+                    content_id: self.project.workspace.content_id(&bytes),
                     resource: Resource::new(&self.project.workspace, source.clone(), &bytes),
                     has_scripts: child("scripts"),
                     has_assets: child("assets"),

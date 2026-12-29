@@ -20,3 +20,40 @@ Intentional differences from the TypeScript scanner follow.
 - The scanner accepts ordinary Markdown and supported YAML or JSON maps with closing delimiters. Invalid encodings, executable or unsupported metadata, symlinked SKILL.md files and oversized inputs are excluded. Auxiliary directory flags require real directories. Aliases to bundles under known skill roots in the same project are allowed. External links, broken links, cycles and paths that cannot be represented unambiguously are reported. Hard links are distinct by path.
 - Directory depth follows the legacy depth-5 walk. DeepSeek Harness only consumes immediate bundles. When aliases compete, a native path wins over a shared path, followed by lexical ordering. Scans are bounded to 1 MiB per file, 10,000 directory entries, 1,000 physical bundles and 100 gaps. Truncation indicates incomplete evidence. A scan is a series of observations, without an atomic snapshot of the whole filesystem.
 - The [Unix reader](../crates/agentbase-backend/src/local.rs) opens canonical file paths component by component without following links. The non-Unix read fallback and Windows casing, junctions and path normalization are unverified.
+
+## Running the preview
+
+Build the worker once with `cargo build --workspace --locked`. From the repository root on Linux, set the absolute executable path for the process you launch.
+
+```sh
+AGENTBASE_BIN="$PWD/target/debug/agentbase-backend" npm run dev
+```
+
+Rebuild after Rust changes. Use an executable you built and trust. The CLI does not search projects, PATH or configuration for a worker. To revert, stop the server, unset AGENTBASE_BIN and restart the same CLI. Existing files and saved history remain local. No change to the published npm contents is required.
+
+## Transport and trust
+
+Fastify remains the sole HTTP and WebSocket listener. The [bridge](../packages/backend/src/services/agentbase.ts) starts a short-lived process with a minimal environment and sends one versioned JSON request on stdin. It accepts a bounded response on stdout, discards stderr and sets a 15-second timeout. Four workers may run concurrently. Requests are capped at 1 MiB and responses at 16 MiB. The reader has no listening port or token bootstrap. Subprocess startup is a cost per operation. A local CLI [restart test](../scripts/test-agentbase.mjs) and [parity run](../scripts/test-inventory.mjs) exercise the same protocol.
+
+All [preview endpoints](../packages/backend/src/routes/agentbase.ts) live under `/api/agentbase/projects/:id` and require x-skillhub-token. The CLI's existing handling of token startup output and bootstrap remains a legacy limitation. New operations require a loopback bind and peer. Browser origins must match the host or the documented local Vite origins. A reverse proxy that makes remote requests appear local is outside this trust boundary. Responses use no-store. No query parameters carry credentials.
+
+The caller provides a legacy project ID. Fastify resolves it from currently discovered, configured projects, rejects ambiguous IDs and verifies the trusted parent. Rust rechecks that the project is a real immediate child. Legacy settings still reconcile configured directories into trusted directories. Protect the local account, the CLI token and its configuration. The registry and worker are internal APIs, with envelope version 1.
+
+| Method and suffix | Action |
+| --- | --- |
+| GET /inventory | Read current sources. With no worker configured returns enabled false. No database is opened. |
+| GET /history | Initialize or open private history, prune expired rows and return summaries. |
+| POST /history | With capture true, rescan and save a redacted snapshot. |
+| POST /history/compare | Compare from a saved ID to a second ID or, when omitted, a fresh observation. This saves no snapshot. |
+| DELETE /history | With confirm true delete through the selected ID. Newer captures are retained. |
+
+Missing authentication returns 401. Invalid input returns 400. Untrusted origins, projects or nonlocal access return 403. Missing projects or records return 404. Ambiguity returns 409. Disabled or missing binaries and unsafe storage return 503 for dependent operations. Read-only inventory and legacy resources remain available independently of history.
+
+## Local storage decision
+
+The [storage tests](../crates/agentbase-backend/tests/history.rs) verified count and age limits, list and point queries, committed and uncommitted transactions across reconnects, workspace isolation, future schema rejection, private file permissions and purge. The CLI suite verifies persistence across independent worker and server processes. SQLite provides local transactions and indexed queries without another service. These checks cover a clean process restart and closing an open transaction. They do not simulate disk failure or power loss.
+
+- Use bundled SQLite under `~/.skillhub/agentbase/<workspace-key>/history.sqlite3`. New state directories are private (0700) and the database uses 0600. On Linux, the owner must control each application directory and the parent .skillhub must not be writable by group or others. If history is unavailable, inspect ownership and permissions before choosing whether to restrict an existing directory. AgentBase leaves existing permissions alone. Writes are disabled on non-Unix platforms.
+- The [schema](../crates/agentbase-backend/src/schema/001.sql) uses PRAGMA user_version. Apply migrations inside an immediate transaction, reject newer versions and retain rollback through the prior Fastify workflows. Older builds must never silently recreate or downgrade unsupported stores.
+- The [snapshot projection](../crates/agentbase-backend/src/history.rs) retains revision and source IDs, consumer IDs, path fingerprints, layout flags, observed time and gap reasons. Names, file contents and free-form diagnostics stay out of history. Treat the identifiers as private metadata. Store at most 50 snapshots per workspace for 30 days, pruned on save, list and load. There is no background cleanup. Deleting database rows cannot remove copies in external backups.
+- [Comparison](../crates/agentbase-backend/src/comparison.rs) reports changes in content, consumers and directory flags. A unique equal-content pair at different paths is a possible move. Missing records may reflect loss of coverage. Snapshot IDs identify observations, without implying which actor changed a file or whether a runtime used it.

@@ -1,10 +1,13 @@
 //! Local AgentBase domain logic. Adapters supply observations for one agent at a time.
 #![forbid(unsafe_code)]
 
+pub mod comparison;
+pub mod history;
 pub mod inventory;
 pub mod local;
 pub mod model;
 pub mod registry;
+pub mod storage;
 
 use serde::{Deserialize, Serialize};
 

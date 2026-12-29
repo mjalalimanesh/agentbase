@@ -1,0 +1,88 @@
+import { spawn } from "node:child_process";
+import { homedir } from "node:os";
+import { dirname, isAbsolute } from "node:path";
+import { discoverProjects } from "./projects.js";
+import { loadConfig } from "./plugins.js";
+import { getTrustedDirs } from "./trusted-dirs.js";
+
+// Only an explicit administrator-supplied absolute path can activate the worker.
+// Never search PATH, a project, a local config file or the current directory.
+const executable = process.env.AGENTBASE_BIN;
+export const agentBaseEnabled = !!executable;
+const MAX_RESPONSE = 16 * 1024 * 1024;
+const MAX_REQUEST = 1024 * 1024;
+const MAX_WORKERS = 4;
+let running = 0;
+
+export type ProjectOperation =
+  | { type: "inventory" | "history" | "capture" }
+  | { type: "compare"; from: number; to?: number }
+  | { type: "purge"; through: number };
+
+export class AgentBaseError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+function unavailable() {
+  return new AgentBaseError(503, "AgentBase is unavailable");
+}
+
+async function runWorker(input: string): Promise<unknown> {
+  if (!executable || !isAbsolute(executable) || running >= MAX_WORKERS) throw unavailable();
+  if (Buffer.byteLength(input) > MAX_REQUEST) throw new AgentBaseError(413, "Request too large");
+  running++;
+  try {
+    const home = homedir();
+    const text = await new Promise<string>((resolve, reject) => {
+      const child = spawn(executable, [], {
+        stdio: ["pipe", "pipe", "ignore"],
+        shell: false,
+        windowsHide: true,
+        cwd: home,
+        env: { HOME: home, USERPROFILE: home },
+        timeout: 15_000,
+        killSignal: "SIGKILL",
+      });
+      let bytes = 0;
+      const chunks: Buffer[] = [];
+      child.on("error", () => reject(unavailable()));
+      child.stdin.on("error", () => reject(unavailable()));
+      child.stdout.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > MAX_RESPONSE) child.kill("SIGKILL");
+        else chunks.push(chunk);
+      });
+      child.on("close", code => {
+        if (code !== 0 || bytes > MAX_RESPONSE) reject(unavailable());
+        else resolve(Buffer.concat(chunks).toString("utf8"));
+      });
+      child.stdin.end(input);
+    });
+    const result = JSON.parse(text);
+    if (result?.version !== 1) throw unavailable();
+    if ([400, 403, 404, 409, 422, 503].includes(result.status) && typeof result.error === "string") {
+      throw new AgentBaseError(result.status, result.error);
+    }
+    if (result.data === undefined) throw unavailable();
+    return result.data;
+  } catch (err) {
+    if (err instanceof AgentBaseError) throw err;
+    throw unavailable();
+  } finally {
+    running--;
+  }
+}
+
+export async function projectOperation(id: string, operation: ProjectOperation) {
+  const { projectDirs } = await loadConfig();
+  const projects = await discoverProjects(projectDirs || []);
+  const matches = [...new Set(projects.filter(p => p.id === id).map(p => p.path))];
+  if (!matches.length) throw new AgentBaseError(404, "Project not found");
+  if (matches.length > 1) throw new AgentBaseError(409, "Ambiguous project ID");
+  const project = matches[0];
+  const parent = dirname(project);
+  if (!(await getTrustedDirs()).includes(parent)) {
+    throw new AgentBaseError(403, "Project directory is not trusted");
+  }
+  return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }));
+}

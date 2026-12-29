@@ -35,7 +35,6 @@ export async function isolatedHome(run) {
     assert.equal(homedir(), home);
     await put(join(project, 'package.json'), {});
     await put(join(home, 'skillhub.config.json'), { projectDirs: [projects] });
-    await put(join(home, '.skillhub', 'trusted-dirs.json'), [projects]);
     return await run({ root, home, projects, project, env });
   } finally {
     for (const key of Object.keys(env)) {

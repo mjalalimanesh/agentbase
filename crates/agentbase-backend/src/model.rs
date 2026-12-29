@@ -38,6 +38,7 @@ identity!(WorktreeId, "worktree/v1");
 identity!(ResourceId, "resource/v1");
 identity!(RevisionId, "revision/v1");
 identity!(SessionId, "session/v1");
+identity!(ContentId, "content/v1");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,6 +61,10 @@ impl Workspace {
             project_id,
             worktree_id,
         }
+    }
+
+    pub fn content_id(&self, bytes: &[u8]) -> ContentId {
+        ContentId::derive(&[self.project_id.as_str().as_bytes(), bytes])
     }
 
     pub fn resource(&self, canonical_source: &str) -> ResourceId {

@@ -24,7 +24,7 @@ export async function getAuthToken(): Promise<string> {
   }
 
   const token = randomBytes(32).toString("hex");
-  await mkdir(DIR, { recursive: true });
+  await mkdir(DIR, { recursive: true, mode: 0o700 });
   await writeFile(TOKEN_FILE, token, { encoding: "utf-8", mode: 0o600 });
   cached = token;
   return cached;

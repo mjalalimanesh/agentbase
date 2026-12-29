@@ -11,6 +11,7 @@ import { stopRunningServer, writePidFile, removePidFile } from "./services/lifec
 import { loadConfig } from "./services/plugins.js";
 import { reconcileTrustedDirs } from "./services/trusted-dirs.js";
 import agentRoutes from "./routes/agents.js";
+import agentbaseRoutes from "./routes/agentbase.js";
 import skillRoutes from "./routes/skills.js";
 import projectRoutes from "./routes/projects.js";
 import configRoutes from "./routes/config.js";
@@ -120,6 +121,7 @@ app.decorate("wsBroadcast", broadcast);
 
 // Register routes
 await app.register(agentRoutes);
+await app.register(agentbaseRoutes);
 await app.register(skillRoutes);
 await app.register(projectRoutes);
 await app.register(configRoutes);

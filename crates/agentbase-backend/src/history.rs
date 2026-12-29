@@ -1,0 +1,177 @@
+//! Persistence receives only this projection. Raw bodies, names, diagnostic
+//! paths and free-form metadata never enter SQLite.
+use crate::inventory::{Inventory, Reason};
+use crate::model::{ContentId, ResourceId, RevisionId, Workspace};
+use crate::registry::Runtime;
+use crate::storage::{Store, StoreError};
+use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+
+pub const MAX_SNAPSHOTS: usize = 50;
+pub const MAX_AGE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub version: u32,
+    pub workspace: Workspace,
+    pub observed_at: u64,
+    pub resources: Vec<RecordedResource>,
+    pub gaps: Vec<Reason>,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedResource {
+    pub id: ResourceId,
+    pub revision: RevisionId,
+    pub content_id: ContentId,
+    pub consumers: Vec<RecordedConsumer>,
+    pub has_scripts: bool,
+    pub has_assets: bool,
+    pub has_references: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedConsumer {
+    pub runtime: Runtime,
+    pub shared: bool,
+    pub path_id: ResourceId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    pub id: i64,
+    pub observed_at: u64,
+    pub resources: usize,
+    pub incomplete: bool,
+}
+
+impl From<&Inventory> for Snapshot {
+    fn from(scan: &Inventory) -> Self {
+        let resources = scan
+            .skills
+            .iter()
+            .map(|skill| {
+                let resource = &skill.resource;
+                RecordedResource {
+                    id: resource.id.clone(),
+                    revision: resource.revision.clone(),
+                    content_id: skill.content_id.clone(),
+                    consumers: resource
+                        .consumers
+                        .iter()
+                        .map(|c| RecordedConsumer {
+                            runtime: c.runtime,
+                            shared: c.shared,
+                            path_id: scan.workspace.resource(&c.path),
+                        })
+                        .collect(),
+                    has_scripts: skill.has_scripts,
+                    has_assets: skill.has_assets,
+                    has_references: skill.has_references,
+                }
+            })
+            .collect();
+        Self {
+            version: 1,
+            workspace: scan.workspace.clone(),
+            observed_at: scan.observed_at,
+            resources,
+            gaps: scan.gaps.iter().map(|g| g.reason).collect(),
+            truncated: scan.truncated,
+        }
+    }
+}
+
+impl Snapshot {
+    pub fn incomplete(&self) -> bool {
+        self.truncated || !self.gaps.is_empty()
+    }
+}
+
+fn prune(tx: &Transaction<'_>, now: u64) -> Result<(), StoreError> {
+    tx.execute(
+        "DELETE FROM snapshots WHERE observed_at < ?1 OR id IN
+                (SELECT id FROM snapshots ORDER BY id DESC LIMIT -1 OFFSET ?2)",
+        params![now.saturating_sub(MAX_AGE_MS), MAX_SNAPSHOTS],
+    )?;
+    Ok(())
+}
+
+impl Store {
+    pub fn save(&mut self, snapshot: &Snapshot) -> Result<Summary, StoreError> {
+        if snapshot.workspace != self.workspace {
+            return Err(StoreError::WrongWorkspace);
+        }
+        if snapshot.version != 1 {
+            return Err(StoreError::Schema);
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute("INSERT INTO snapshots(observed_at, resources, incomplete, payload) VALUES (?1,?2,?3,?4)",
+            params![snapshot.observed_at, snapshot.resources.len(), snapshot.incomplete(), serde_json::to_string(snapshot)?])?;
+        let id = tx.last_insert_rowid();
+        prune(&tx, snapshot.observed_at)?;
+        tx.commit()?;
+        Ok(Summary {
+            id,
+            observed_at: snapshot.observed_at,
+            resources: snapshot.resources.len(),
+            incomplete: snapshot.incomplete(),
+        })
+    }
+
+    pub fn list(&mut self, now: u64) -> Result<Vec<Summary>, StoreError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        prune(&tx, now)?;
+        let rows = tx
+            .prepare(
+                "SELECT id, observed_at, resources, incomplete FROM snapshots ORDER BY id DESC",
+            )?
+            .query_map([], |row| {
+                Ok(Summary {
+                    id: row.get(0)?,
+                    observed_at: row.get(1)?,
+                    resources: row.get(2)?,
+                    incomplete: row.get(3)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        tx.commit()?;
+        Ok(rows)
+    }
+
+    pub fn load(&mut self, id: i64, now: u64) -> Result<Snapshot, StoreError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        prune(&tx, now)?;
+        let payload: Option<String> = tx
+            .query_row("SELECT payload FROM snapshots WHERE id=?1", [id], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        tx.commit()?;
+        let snapshot: Snapshot = serde_json::from_str(&payload.ok_or(StoreError::Missing)?)?;
+        if snapshot.version != 1 {
+            return Err(StoreError::Schema);
+        }
+        if snapshot.workspace != self.workspace {
+            return Err(StoreError::WrongWorkspace);
+        }
+        Ok(snapshot)
+    }
+
+    pub fn purge_history(&mut self, through: i64) -> Result<usize, StoreError> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM snapshots WHERE id <= ?1", [through])?)
+    }
+}

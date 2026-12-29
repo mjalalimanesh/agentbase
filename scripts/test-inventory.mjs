@@ -94,11 +94,11 @@ await isolatedHome(async fixture => {
     activity: false, trace: false, security: false,
   }));
   if (process.argv.includes('--rust')) {
-    const registry = (await worker(fixture, { action: 'registry' })).data;
+    const registry = (await worker(fixture, { version: 1, action: 'registry' })).data;
     assert.deepEqual(registry, coverage);
     await checkCoverage(registry);
-    const payload = { action: 'inventory', parent: projects, project };
-    const { data } = await worker(fixture, payload);
+    const payload = { version: 1, action: 'project', parent: projects, project, operation: { type: 'inventory' } };
+    const { data: { inventory: data } } = await worker(fixture, payload);
     const flags = s => [s.hasScripts, s.hasAssets, s.hasReferences];
     const actual = data.skills.flatMap(s => s.resource.consumers.map(c =>
       [c.runtime, c.path, ...flags(s)]));
@@ -113,7 +113,7 @@ await isolatedHome(async fixture => {
     assert.equal(data.presence.codex.sharedResource, 'observed');
     assert.equal(data.presence.pi.configuration, 'observed');
     const next = await worker(fixture, payload);
-    assert.deepEqual(next.data.skills, data.skills, 'stable IDs and ordering across process restarts');
+    assert.deepEqual(next.data.inventory.skills, data.skills, 'stable IDs and ordering across process restarts');
     assert.ok((await worker(fixture, { ...payload, parent: home })).error);
     assert.ok((await worker(fixture, { ...payload, extra: true })).error);
     console.log(`Rust parity passed for ${actual.length} attributions across ${data.skills.length} physical skills.`);

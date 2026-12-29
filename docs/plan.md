@@ -34,7 +34,8 @@ Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is
   - [Registry](../crates/agentbase-backend/src/registry.rs) compared with 18 fixture integrations and the generated [matrix](integrations.md) by `npm run verify:parity`.
 - [x] **1.03** Port one read-only project skill scan to Rust. Compare the output with the legacy scanner on the same synthetic fixtures. Document differences.
   - [Parity test](../scripts/test-inventory.mjs) matched 42 attributions for 10 files on Linux. [Differences and limits](rust-backend.md#compatibility) include tighter symlink boundaries and explicit gaps.
-- [ ] **1.04** Select storage and transport after testing local queries, retention and restart recovery. Document schema migrations, workspace boundaries, API authentication and how to revert to Fastify.
+- [x] **1.04** Select storage and transport after testing local queries, retention and restart recovery. Document schema migrations, workspace boundaries, API authentication and how to revert to Fastify.
+  - [SQLite and pipe decision](rust-backend.md#local-storage-decision) verified by [history tests](../crates/agentbase-backend/tests/history.rs) and [local restart checks](../scripts/test-agentbase.mjs).
 - [ ] **1.05** Serve the first Rust inventory through an authenticated local API. Display it in the existing React project view. Test unauthorized requests, token handling, unavailable backends and the fallback path.
 - [ ] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.
 - [ ] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.

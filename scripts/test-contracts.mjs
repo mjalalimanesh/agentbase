@@ -16,6 +16,7 @@ await isolatedHome(async fixture => {
     assert.equal((await publicGet('/api/health')).status, 'ok');
     assert.ok((await publicGet('/api/auth/token')).token === token);
     if (process.platform !== 'win32') {
+      assert.equal((await stat(join(home, '.skillhub'))).mode & 0o777, 0o700);
       assert.equal((await stat(join(home, '.skillhub/token'))).mode & 0o777, 0o600);
     }
     const [pinned] = await once(get(base + '/api/health', { headers: { Host: 'example.invalid' } }), 'response');
