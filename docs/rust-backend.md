@@ -43,6 +43,8 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | --- | --- |
 | GET /inventory | Read current sources. With no worker configured returns enabled false. No database is opened. |
 | GET /health | [Passive findings and access comparison](health.md) without live MCP queries or history writes. |
+| GET /context | Read [instructions, memory metadata and bundle evidence](context.md), including existing private pins. |
+| POST /context/pins | Confirm one reviewed digest change or removal with the resource ID and previous pin. |
 | GET /hooks | Read selected [hook declarations](hooks.md) and check project script targets. |
 | GET /settings/codex | Read user and root project [Codex settings](settings.md#codex-toml). |
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |

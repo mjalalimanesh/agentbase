@@ -37,6 +37,7 @@ macro_rules! identity {
         }
 
         impl $name {
+            #[allow(dead_code)]
             pub(crate) fn derive(parts: &[&[u8]]) -> Self {
                 Self(fingerprint($domain, parts))
             }
@@ -54,6 +55,7 @@ identity!(ResourceId, "resource/v1");
 identity!(RevisionId, "revision/v1");
 identity!(SessionId, "session/v1");
 identity!(ContentId, "content/v1");
+identity!(DigestId, "digest/v1");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

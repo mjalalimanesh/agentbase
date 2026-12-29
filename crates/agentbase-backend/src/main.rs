@@ -6,7 +6,7 @@ mod observe;
 use agentbase_backend::{
     comparison::compare,
     configuration::capture,
-    inventory,
+    context, inventory,
     local::{LocalError, Project, now_ms},
     registry::REGISTRY,
     settings,
@@ -48,6 +48,10 @@ enum Operation {
     Settings {},
     Hooks {},
     Health {},
+    Context {},
+    UpdatePin {
+        change: context::pins::Change,
+    },
     CodexSettings {},
     #[cfg(target_os = "linux")]
     PreviewEdit {
@@ -110,7 +114,8 @@ impl Error {
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
-            Error::Store(StoreError::Ineligible) => 422,
+            Error::Store(StoreError::Conflict) => 409,
+            Error::Store(StoreError::Ineligible | StoreError::Limit) => 422,
             _ => 503,
         };
         json!({ "version": 1, "status": code, "error": self.to_string() })
@@ -154,6 +159,13 @@ fn handle(request: Request) -> Result<Value, Error> {
         .map(PathBuf::from)
         .ok_or(StoreError::UnsafePath)?;
     match op {
+        Operation::Context {} => {
+            let pins = Store::existing(&home, &root.workspace)?
+                .map(|store| store.pins())
+                .transpose()?
+                .unwrap_or_default();
+            return Ok(json!(context::inspect(&root, &home, pins)?));
+        }
         Operation::CodexSettings {} => {
             return Ok(json!(agentbase_backend::codex::inspect(&root, &home)?));
         }
@@ -181,6 +193,11 @@ fn handle(request: Request) -> Result<Value, Error> {
     let now = now_ms()?;
     match op {
         Operation::History {} => Ok(json!(store.list(now)?)),
+        Operation::UpdatePin { change } => {
+            let report = context::inspect(&root, &home, store.pins()?)?;
+            store.update_pin(&change, &report)?;
+            Ok(json!({"updated":true}))
+        }
         Operation::Activity {} => Ok(json!(store.activity(now)?)),
         Operation::Investigate { selection } => Ok(json!(store.investigate(&selection, now)?)),
         Operation::ActivityConsent { enabled } => Ok(json!(store.set_activity_consent(enabled)?)),

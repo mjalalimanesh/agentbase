@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { BookOpen } from "lucide-react";
+import { ProjectContext } from "@/components/projects/ProjectContext";
 import { ShieldCheck, Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -117,6 +119,9 @@ function Sources({ scan }: { scan: Inventory }) {
                   {hasReferences && <span>References folder</span>}
                 </div>
                 <ConsumerPaths resource={r} />
+                <Link className="block text-accent hover:underline" to={"?view=context&resource=" + r.id}>
+                  Review bundle origin and pins · #{r.id.slice(0, 10)}
+                </Link>
               </div>
             </details>
           ))}
@@ -152,6 +157,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
     { id: "overview", label: "Overview", icon: Layers },
     { id: "activity", label: "Activity", icon: Activity },
     { id: "health", label: "Health", icon: ShieldCheck },
+    { id: "context", label: "Context", icon: BookOpen },
     { id: "sources", label: "Skill sources", icon: ListTree },
     { id: "settings", label: "Settings", icon: SlidersHorizontal },
     { id: "hooks", label: "Hooks", icon: Terminal },
@@ -179,6 +185,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
         ? <ProjectActivity id={id} />
         : <p className="text-sm text-ink-muted">Local streams are unavailable on this platform.</p>)}
       {selected === "health" && <ProjectHealth id={id} />}
+      {selected === "context" && <ProjectContext key={id} id={id} />}
       {selected === "sources" && <Sources scan={scan} />}
       {selected === "hooks" && <ProjectHooks id={id} />}
       {selected === "settings" && <ProjectSettings id={id} />}

@@ -6,6 +6,8 @@ These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Nod
 
 [Hooks](hooks.md) covers Claude Code settings and standalone Codex hook files. Only selected Claude Code project handlers have an editor.
 
+The [Context view](context.md) independently inspects project skill files across these roots, selected instruction and memory locations, project plugin manifests and five user plugin cache layouts. The combined table below also includes legacy readers. Its Copy column describes the original skill library, outside the AgentBase project writer.
+
 Security indicates tested [configuration health checks](health.md) on selected Claude Code and Codex files. A result describes file evidence only. Process activity requires separate evidence.
 
 <!-- fixture-matrix -->

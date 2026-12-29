@@ -26,6 +26,10 @@ pub enum StoreError {
         "Choose a retained failure and a distinct completed baseline without failed tools or conflicting evidence"
     )]
     Ineligible,
+    #[error("The reviewed state has changed. Refresh and review again")]
+    Conflict,
+    #[error("Local storage limit reached")]
+    Limit,
     #[error("Activity collection is off or permission has changed")]
     ConsentRequired,
 }
@@ -114,6 +118,16 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn existing(home: &Path, workspace: &Workspace) -> Result<Option<Self>, StoreError> {
+        let path = home
+            .join(".skillhub/agentbase")
+            .join(workspace.resource("storage/v1").as_str())
+            .join("history.sqlite3");
+        if !path.try_exists().map_err(|_| StoreError::UnsafePath)? {
+            return Ok(None);
+        }
+        Self::open(home, workspace).map(Some)
+    }
     pub fn open(home: &Path, workspace: &Workspace) -> Result<Self, StoreError> {
         let dir = private_dir(
             home,
@@ -140,6 +154,7 @@ impl Store {
             include_str!("schema/001.sql"),
             include_str!("schema/002.sql"),
             include_str!("schema/003.sql"),
+            include_str!("schema/004.sql"),
         ];
         if !(0..=migrations.len() as i64).contains(&version) {
             return Err(StoreError::Schema);

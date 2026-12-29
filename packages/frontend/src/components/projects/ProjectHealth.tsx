@@ -33,7 +33,7 @@ function SourceLink({ item }: { item: Finding }) {
   const label = <>{item.source} <ArrowUpRight className="inline" size={13} /></>;
   const style = "text-accent hover:underline";
   if (item.family === "mcp") return <a href={"#" + serverAnchor(item.layer, item.reference)} className={style}>{label}</a>;
-  const view = { skills: "sources", hooks: "hooks", settings: "settings", instructions: "overview" }[item.family];
+  const view = { skills: "sources", hooks: "hooks", settings: "settings", instructions: "context" }[item.family];
   return <Link className={style} to={"?view=" + view + (item.runtime === "codex" ? "&runtime=codex" : "")}>{label}</Link>;
 }
 

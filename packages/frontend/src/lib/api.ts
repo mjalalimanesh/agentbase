@@ -1,4 +1,5 @@
 import type { Health } from "@/lib/health";
+import type { ContextReport, PinChange } from "@/lib/context";
 import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
 import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
@@ -72,6 +73,11 @@ export const api = {
     request<InventoryResult>(projectEndpoint(project, "inventory")),
   codexSettings: (project: string) => request<CodexReport>(projectEndpoint(project, "settings/codex")),
   projectHealth: (project: string) => request<Health>(projectEndpoint(project, "health")),
+  projectContext: (project: string) => request<ContextReport>(projectEndpoint(project, "context")),
+  updatePin: (project: string, change: PinChange) =>
+    request<{ updated: true }>(projectEndpoint(project, "context/pins"), {
+      method: "POST", body: JSON.stringify({ change, confirm: true }),
+    }),
   projectHooks: (project: string) => request<HooksReport>(projectEndpoint(project, "hooks")),
   projectSettings: (project: string) =>
     request<SettingsReport>(projectEndpoint(project, "settings")),

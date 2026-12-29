@@ -252,12 +252,7 @@ pub fn overview(
     project: &crate::local::Project,
     now: u64,
 ) -> Result<Overview, StoreError> {
-    let ws = &project.workspace;
-    let db = home
-        .join(".skillhub/agentbase")
-        .join(ws.resource("storage/v1").as_str())
-        .join("history.sqlite3");
-    if !db.try_exists().map_err(|_| StoreError::UnsafePath)? {
+    let Some(mut store) = Store::existing(home, &project.workspace)? else {
         return Ok(Overview {
             enabled: false,
             total: 0,
@@ -265,8 +260,8 @@ pub fn overview(
             attention: 0,
             sessions: vec![],
         });
-    }
-    let activity = Store::open(home, ws)?.activity(now)?;
+    };
+    let activity = store.activity(now)?;
     let mut sessions = activity.sessions;
     let total = sessions.len();
     let running = sessions
