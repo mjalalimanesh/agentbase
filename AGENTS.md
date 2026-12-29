@@ -1,55 +1,61 @@
-# AGENTS.md
+# AgentBase contributor guide
 
-## Project
+Read the [product overview](docs/product.md) and [delivery checklist](docs/plan.md) before choosing work. AgentBase extends SkillHub Local in this repository. The first audience is developers using multiple coding agents locally. Keep the product focused on configuration, observation and evidence-based security review. AgentBase does not orchestrate agents or enforce policy.
 
-Monorepo: `packages/frontend` (React SPA) + `packages/backend` (Fastify server). The root package is the `skillhub-local` npm CLI (`bin: packages/backend/dist/index.js`) — the backend entrypoint doubles as a global CLI and can be installed via `npm i -g .`.
+## How to work
 
-## Commands
+- Follow the user's requested scope. For roadmap work, identify the checklist ID and read its phase exit criteria. If asked to continue without a specific task, start with the earliest ready unchecked item. The Phase 3 feasibility experiment can run alongside Phase 1.
+- Keep changes small and reviewable. Check Git status and preserve unrelated local edits. Keep published package names, CLI commands, data locations and compatibility contracts stable through the migration.
+- Add or update a regression test for changed behavior. Use isolated temporary homes and projects. Mock downloads and process execution. Never use private prompts, credentials, logs or real agent configuration as fixtures.
+- Check a task in [docs/plan.md](docs/plan.md) only after verification. Cite the test, reproduction or reviewed result. Record unsupported cases and update coverage when it changes. Leave incomplete milestones open.
+- Summarize behavior changes, checks run, remaining risks and any unverified assumptions. Publishing, merging, deployment and changing distribution are separate tasks.
 
-```bash
-npm run dev          # Start both frontend (5173) and backend (3742) concurrently
-npm run build        # Build both packages (frontend first, then backend)
-npm run start        # Build, then run node packages/backend/dist/index.js
-npm publish          # Publishes skillhub-local as a global npm CLI (prepublishOnly runs build)
+## Repository map
+
+| Path | Responsibility |
+| --- | --- |
+| `crates/agentbase-backend` | New Rust backend. Currently a library. Add new domain behavior here. |
+| `packages/frontend` | Existing React 19, Vite, TypeScript, Tailwind, Radix, Zustand, React Query and Router SPA |
+| `packages/backend` | Current Fastify server, WebSockets and published `skillhub-local` CLI |
+| `scripts/test-harnesses.mjs` | Pi and DeepSeek Harness regression checks using temporary homes and mocked downloads |
+| `docs/product.md`, `docs/plan.md` | Product intent, evidence vocabulary, four phases and delivery status |
+
+## Backend migration
+
+Use Rust for new backend work. Keep the TypeScript server working while moving one resource or operation at a time. Start with a read-only adapter, compare both implementations on identical fixtures, document intentional differences and test the frontend contract. Establish a single writer per resource and a recovery path before switching writes.
+
+- Keep runtime-specific discovery and parsing in adapters. Separate filesystem access, process execution, storage and transport from domain decisions. Use explicit errors and preserve unknown fields during round trips.
+- Test missing, invalid, shared and overridden paths, symlinks, precedence, concurrent edits, retention and rollback. Check OS-specific behavior on the relevant OS before claiming support.
+- Give independent capabilities to discovery, editing, live activity, detailed tracing and security evidence. Configuration, installation and a live session need separate evidence. Preserve source, timestamp, scope, confidence and gaps. Never infer loading, tool use or success from a file on disk.
+- Treat inspection as passive. A live MCP query can start a process or make a network request. Keep such actions explicit and consented. Never execute imported hooks or scripts during discovery or preview.
+- Before writing, verify trusted paths, preview the diff, check for concurrent changes and provide recovery. Keep backup contents out of telemetry. Redact before storage, logging and export. Require consent for sensitive event collection and test deletion.
+- Default to local-only access. Protect both HTTP and live streams. Keep secrets out of new logs and URLs. Do not expand the legacy token bootstrap behavior into new endpoints.
+
+## Existing application contracts
+
+- Vite on `localhost:5173` proxies `/api` and `/ws` to Fastify on `127.0.0.1:3742` by default. The CLI entry is `packages/backend/dist/index.js`. Production serves the frontend build with an SPA fallback. Check `HOST`, `PORT` and `SKILLHUB_FRONTEND_DIST` when troubleshooting.
+- The existing token lives at `~/.skillhub/token` with mode `0600`. The current server logs it at startup. Do not include startup output in reports. All existing `/api/*` endpoints except `/api/auth/token` and `/api/health` require `x-skillhub-token`. Existing WebSockets authenticate with `/ws?token=<token>`. Preserve these checks while migrating clients.
+- Use `@/` for frontend imports. Route backend calls through `packages/frontend/src/lib/api.ts`. Keep shared UI state in `src/stores/app.ts` and server queries in React Query.
+- Legacy ESM imports use `.js` extensions. Routes live in `packages/backend/src/routes`, scanners and integrations in `src/services`. Review `trusted-dirs.ts` for writes and `mcp-client.ts` before changing live tool discovery.
+- Root npm build and dev scripts run version synchronization. Check the diff for unrelated package or lockfile changes. Build output is ignored. Keep generated `dist/`, `target/`, local databases and private session data out of commits.
+
+## Verification
+
+From the repository root, use a stable Rust toolchain with edition 2024 support, rustfmt and Clippy. Commit the workspace lockfile.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
-Per-package:
-```bash
-cd packages/frontend && npm run typecheck   # tsc --noEmit
-cd packages/backend && npm run typecheck    # tsc --noEmit
+For the existing application use Node.js and npm. In a clean checkout install dependencies with `npm ci`. Build before running the harness because it imports compiled backend modules.
+
+```sh
+npm --prefix packages/backend run typecheck
+npm --prefix packages/frontend run typecheck
+npm run build
+node scripts/test-harnesses.mjs
 ```
 
-No test suite exists. No linter beyond TypeScript. No CI workflows.
-
-## Architecture
-
-- Frontend: Vite 6 + React 19 + TypeScript + Tailwind CSS v4 + Radix UI + Zustand + React Query + React Router 7 + lucide-react
-- Backend: Fastify 5 + WebSocket (ws) + gray-matter (SKILL.md/AGENTS.md frontmatter) + smol-toml (MCP configs) + marked (rendering) + `@modelcontextprotocol/sdk` (live MCP tool discovery)
-- Backend runs on `127.0.0.1:3742` (env: `PORT`, `HOST`), frontend dev server on `localhost:5173`
-- Vite proxies `/api` and `/ws` to backend during development
-- In production, backend serves `packages/frontend/dist` as static files with SPA fallback
-- Pages (React Router): Dashboard, Skills, Skill detail, Matrix, Agents, Store, MCP + MCP detail, Instructions, Memories, Plugins, Settings
-
-## Key Conventions
-
-- Path alias: `@/` → `./src/` in frontend (configured in vite.config.ts and tsconfig.json)
-- All imports use `.js` extensions in backend (ESM with `"type": "module"`)
-- Backend routes in `packages/backend/src/routes/*.ts` (agents, skills, config, health, memories, instructions, browse, auth, mcp); logic in `src/services/*.ts`
-- Frontend state: Zustand store at `src/stores/app.ts`; all backend calls go through `src/lib/api.ts` (`api.*` methods, attaches auth token)
-- Content scanners: `scanner.ts` (skills), `mcp-scanner.ts`, `instruction-scanner.ts`, `memory-scanner.ts`
-- Agent/skill store: `services/store-api.ts`, plugin management via `services/plugins.ts` + `installed-plugins.ts`, file access via `services/trusted-dirs.ts` (dirs must be trusted before writing)
-- Real-time progress (installs/removes, MCP tool calls) via WebSocket events
-
-## Auth (critical)
-
-- Token is generated on first run, persisted at `~/.skillhub/token` (chmod 0600)
-- Every `/api/*` request except `/api/auth/token` and `/api/health` must send header `x-skillhub-token: <token>`
-- WebSocket at `/ws?token=<token>` — token is required in the query string (CORS does not protect raw WebSockets)
-- Startup logs the token to stdout
-
-## Gotchas
-
-- Backend serves frontend from `../../frontend/dist` relative to its src — overridable with env `SKILLHUB_FRONTEND_DIST`
-- `npm run lint` and `npm run typecheck` are the same command (`tsc --noEmit`) in both packages
-- No `opencode.json`, `.cursorrules`, or other agent instruction files exist
-- Build artifacts are committed for `npm publish` to work without CI (`dist/` in both packages is kept in git)
+Run `npm run dev` for both existing servers or `npm run start` to build and start the current CLI. Neither command starts a Rust server. For UI changes, verify the affected workflow in the browser, including empty, loading, error and unknown states. For documentation changes, check relative links, checklist IDs and alignment between current behavior and planned features.

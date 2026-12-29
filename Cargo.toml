@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/agentbase-backend"]
+resolver = "3"

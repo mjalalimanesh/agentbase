@@ -1,4 +1,23 @@
-# SkillHub Local
+# AgentBase
+
+*Understand your agents. From context to execution.*
+
+AgentBase is the next step for SkillHub Local. The goal is to connect what coding agents can access with what they actually do, so developers can investigate failures and review risks across projects.
+
+- [Product overview](docs/product.md) covers the vision, the four phases and how we will measure progress.
+- [Delivery checklist](docs/plan.md) tracks each task and its acceptance checks.
+- [Contributor guide](AGENTS.md) explains the Rust migration, existing application contracts and verification commands.
+
+| Phase | Goal |
+| --- | --- |
+| 1 · Configuration | Explain permissions and provenance, preview edits and recover earlier versions |
+| 2 · Portability | Reproduce compatible environments across projects, machines and agents |
+| 3 · Observability and security | Follow sessions, investigate failures and review evidence for risks |
+| 4 · Multi-agent systems | Trace delegation and diagnose workflows across runtimes |
+
+**Current status.** Phase 0 is the working SkillHub Local app below. The new [Rust backend library](crates/agentbase-backend/src/lib.rs) begins with the distinction between shared resources, configuration, installation and live sessions. Run `cargo test --workspace --locked` with Rust 2024 edition support. The npm CLI still runs the TypeScript backend. The four phases describe planned features.
+
+## SkillHub Local
 
 **One local dashboard for all your AI coding agents.**
 
@@ -89,8 +108,8 @@ Conventions are based on [Pi's skills documentation](https://github.com/earendil
 Development from source:
 
 ```bash
-git clone https://github.com/mjalalimanesh/skillhub-local.git
-cd skillhub-local
+git clone https://github.com/mjalalimanesh/agentbase.git
+cd agentbase
 npm install
 npm run dev
 ```

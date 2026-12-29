@@ -1,0 +1,157 @@
+# AgentBase delivery plan
+
+Use this checklist with the [four-phase product roadmap](product.md). Phase 0 is the existing application and its migration baseline. Phases 1–4 are the full product. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
+
+**Start here.** Reproduce and resolve 0.4a, finish the Phase 0 baseline, then build the first read-only Rust adapter and run the runtime experiment during Phase 1. Ship a small live view and investigation preview as soon as the experiment supports them. Continue Phase 2 independently. The previews do not complete Phase 3.
+
+## Phase 0 — Preserve the working product
+
+- [x] **0.1** Identify the starting release. SkillHub Local 0.2.21 at `2b856cf` has 18 agent definitions and focused harness tests in [scripts/test-harnesses.mjs](../scripts/test-harnesses.mjs).
+- [x] **0.2** Document the product, four-phase checklist and [contributor instructions](../AGENTS.md) in the existing repository.
+- [x] **0.3** Add a Rust workspace and a backend library with tests separating configuration, installation and session evidence.
+- [x] **0.4** Build the existing app in a clean checkout. Run the harness regression checks and both TypeScript checks. Record the OS, versions and any existing failures.
+  - Baseline on Ubuntu 26.04 x86_64, Node 22.24.0, npm 10.9.9, clean source archive of `2b856cf`. Both package typechecks and the production build passed. The first seven harness checks passed. Check eight failed before the remaining checks could run.
+- [ ] **0.4a** Resolve the existing DeepSeek staging failure at [test-harnesses.mjs line 167](../scripts/test-harnesses.mjs#L167). On Node 22.24.0 and 22.22.1, the [installer](../packages/backend/src/services/skill-operations.ts) reserves the target directory and the subsequent copy returns `EEXIST`. Preserve concurrent-install and existing-target protections. Rebuild and run the entire harness.
+- [ ] **0.5** Inventory each integration against discovery, read, write, live tool query, activity, tracing and security signals. Publish the initial matrix with tested versions, evidence sources, consent requirements and unknowns.
+- [ ] **0.6** Capture synthetic project and home fixtures for native and shared directories, overrides, symlinks, malformed input, duplicate paths and missing files. Add an explicit regression for shared configuration being mistaken for an installed or active agent.
+- [ ] **0.7** Record contracts for CLI startup, authentication, project selection, API errors and WebSocket events. Smoke-test skills, store, matrix, plugins, memories, instructions and MCP without real downloads or credentials.
+- [ ] **0.8** Set up repeatable checks for Rust formatting, Clippy, tests, TypeScript and the regression harness. Document how to reproduce failures locally.
+- [ ] **Exit 0** Demonstrate the current workflows in isolated homes and keep their expected outputs available for Rust parity checks.
+
+## Phase 1 — Complete context and configuration management
+
+### Foundation and first working slice
+
+- [ ] **1.01** Define IDs and relationships for runtime integrations, projects, worktrees, resources, consumers, revisions and sessions. Demonstrate a single shared skill with two consuming agents.
+- [ ] **1.02** Implement a registry with independent read, write, activity, trace and security capabilities. Generate the supported-feature matrix from tested declarations.
+- [ ] **1.03** Port one read-only project skill scan to Rust. Compare the output with the legacy scanner on the same synthetic fixtures. Document differences.
+- [ ] **1.04** Select storage and transport after testing local queries, retention and restart recovery. Document schema migrations, workspace boundaries, API authentication and how to revert to Fastify.
+- [ ] **1.05** Serve the first Rust inventory through an authenticated local API. Display it in the existing React project view. Test unauthorized requests, token handling, unavailable backends and the fallback path.
+- [ ] **1.06** Store redacted, versioned snapshots with origin, scope, observation time, sensitivity and evidence references. Separate protected recovery data from searchable history. Test purge, secret omission and retention.
+- [ ] **1.07** Compare revisions and show externally changed files, moved sources and affected consumers. Treat permission expansions as reviewable changes.
+- [ ] **1.08** Implement one reversible edit. Require trusted paths, diff preview, concurrent-change detection, protected backup and safe replacement. Test interrupted writes, symlink changes, rollback and edits made after backup.
+
+### Early runtime experiment for Phase 3
+
+- [ ] **E.1** Select two candidates from Claude Code, Codex and OpenCode. Document versions, available official APIs, supported hooks, structured records and required permissions. Record what instrumentation changes for users.
+- [ ] **E.2** Define a minimal versioned event with source ID, runtime, project, session, optional parent, sequence, source and receipt times, outcome and evidence reference. Sketch its OpenTelemetry mapping.
+- [ ] **E.3** Run a successful task and a failed task outside AgentBase in each runtime. Capture only consented metadata. Compare detected sessions, state transitions, tool outcomes and configuration links against the known actions.
+- [ ] **E.4** Repeat with concurrent worktrees, a delegated task if supported, a collector restart and an offline interval. Replay duplicates and out-of-order events. Document missing evidence and stale-state behavior.
+- [ ] **E.5** Produce a redacted fixture and evidence table per runtime. Select, replace or narrow each integration. If only one works, ship a clearly scoped preview and keep the two-runtime milestone open.
+
+### 1.1 Hooks
+
+- [ ] **1.11** Parse hook sources, triggers, conditions, commands, script paths and working directories without running them. Show missing targets and unrecognized syntax.
+- [ ] **1.12** Support previewed create, edit, enable, disable and remove operations where supported. Test round trips, unknown keys, rollback and shared scope.
+
+### 1.2 Unified settings
+
+- [ ] **1.21** Map global, project and local sources per integration. Test precedence, overrides, unsupported values and conflicts. Explain each winning value or mark it unknown.
+- [ ] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
+- [ ] **1.23** Migrate the remaining legacy resource families one at a time. Compare fixtures and UI flows, switch ownership of writes once, and retain a tested fallback until parity is demonstrated.
+
+### 1.3 Configuration health and recovery
+
+- [ ] **1.31** Check missing dependencies, broken references, duplicate skills and conflicting rules. Label possible natural-language conflicts as hypotheses.
+- [ ] **1.32** Add history, diff, preview and restoration to each writable family. Exercise conflict resolution when the file has changed since capture.
+- [ ] **1.33** Verify recovery across interrupted multi-file updates. Show exactly which files changed, which were restored and which still need attention.
+
+### 1.4 Capability and permission intelligence
+
+- [ ] **1.41** Compare filesystem scope, network, shell approval policy, tool access, hooks and authentication methods by project and runtime. Link to sources and distinguish configured, available, loaded, invoked, completed, inferred and unknown.
+- [ ] **1.42** Flag exposed credential patterns, insecure MCP settings, executable hook changes and expanded permissions. Ensure values never appear in findings, logs or exports.
+- [ ] **1.43** Record skill and plugin source, pinned revision, dependencies and integrity evidence. Distinguish a missing origin from a confirmed mismatch.
+- [ ] **1.44** Separate passive inspection from live queries. Test that scans and previews never launch a process or contact a server. Require consent for active MCP discovery and identify AgentBase-originated activity.
+- [ ] **Exit 1** In a seeded project, explain an effective permission, locate its source, preview a change and restore it. Report discovery and diagnosis times. Pass every supported rollback fixture.
+
+## Phase 2 — Reusable configurations and portability
+
+### 2.1 Profiles
+
+- [ ] **2.11** Define a versioned profile manifest for user-selected skills, instructions, hooks, MCP declarations and settings. Include source revisions, dependencies and local bindings.
+- [ ] **2.12** Create, name, edit and assign profiles to projects and agents. Support per-target overrides and an empty profile built from scratch.
+- [ ] **2.13** Produce a per-target compatibility report. Explain unsupported features, missing dependencies, path mappings and permission expansions before application.
+
+### 2.2 Compare and synchronize
+
+- [ ] **2.21** Compare desired and actual resources, including edits made outside AgentBase. Show adds, changes, removals, conflicts and shared consumers.
+- [ ] **2.22** Resolve each conflict with keep, replace, map or skip. Preview a dry run with no writes, network access or executable activation.
+- [ ] **2.23** Apply approved changes with revision checks and recovery. Verify an unchanged second application has an empty diff. Simulate partial failure and restore the prior version.
+- [ ] **2.24** Track profile revisions and drift over time. Let users compare versions and revert a selected assignment without undoing unrelated local edits.
+
+### 2.3 Sharing and portability
+
+- [ ] **2.31** Export deterministic, Git-friendly manifests. Test round trips and reject embedded credentials, private history, unsafe paths and unsupported schema versions.
+- [ ] **2.32** Import on a clean machine or isolated second home. Resolve machine-specific bindings, explain unmapped resources and review executable content before enabling it.
+- [ ] **2.33** Support team and community collections with origin, revision pinning, trust review and explicit update previews. Test a changed upstream dependency.
+- [ ] **Exit 2** Reproduce a profile across two environments and a compatible second agent. Verify exceptions, repeatability, rollback and absence of secrets in the shared files.
+
+## Phase 3 — Agent observability and security
+
+Use E.1–E.5 as input. Apply consent, redaction, access controls and retention before collecting real session data. Advance one working investigation across stages before expanding coverage.
+
+### 3A · Runtime discovery and live visibility
+
+- [ ] **3A.1** Implement two validated adapters with opt-in setup and documented visibility limits. Observe sessions launched outside AgentBase.
+- [ ] **3A.2** Correlate session IDs with projects, environments, worktrees, branches, processes and verified parents. Keep ambiguous matches unresolved.
+- [ ] **3A.3** Track running, idle, waiting, completed, failed and unknown states. Show last evidence time, disconnection and recovery. Test process reuse and concurrent sessions.
+- [ ] **3A.4** Build an activity-first home view with active sessions, attention items, recent events, errors and links to configuration. Preserve historical session records under the selected retention policy.
+- [ ] **Check 3A** Measure known launches detected per adapter, missed and duplicate sessions and incorrect statuses. Exercise the dashboard during a collector outage.
+
+### 3B · Events and execution timelines
+
+- [ ] **3B.1** Normalize tool calls, commands, outcomes, errors, workspace changes and lifecycle events. Preserve safe source-specific fields, evidence quality, IDs and timestamps.
+- [ ] **3B.2** Handle late, duplicated, missing and out-of-order events, restarts and bounded storage. Test replay, schema upgrades, retention expiry and deletion.
+- [ ] **3B.3** Link snapshots to sessions with observation time and confirmed-use evidence where available. Test a settings change halfway through a run.
+- [ ] **3B.4** Add searchable timelines with filters for project, runtime, session, time, tool and outcome. Inspect individual steps and available durations, tokens and costs.
+- [ ] **Check 3B** Find a seeded failed tool call, explain missing intervals and verify the redacted timeline remains consistent after restart.
+
+### 3C · Security monitoring
+
+- [ ] **3C.1** Combine Phase 1 findings with runtime events. Scope findings to affected agents, executions, configuration revisions and projects.
+- [ ] **3C.2** Test rules for suspicious commands, tool use, sensitive file access, privilege changes, denied actions and possible data exposure using synthetic positive and negative fixtures.
+- [ ] **3C.3** Show severity, confidence, redacted evidence, possible impact, limitations and a response. Add acknowledgement, investigation, grouped duplicates and scoped policy exceptions.
+- [ ] **3C.4** Evaluate injection, bypass and exfiltration hypotheses separately. Record false positives and missed seeded cases. Keep unvalidated rules experimental.
+- [ ] **Check 3C** Review an annotated sample of high-severity alerts and report actionability, sample size, missed cases and coverage per integration.
+
+### 3D · Investigation and root-cause analysis
+
+- [ ] **3D.1** Compare a failed execution with a selected successful baseline. Show configuration, permission, context, command and outcome differences with source links.
+- [ ] **3D.2** Reconstruct steps leading to failure, including verified dependent sessions. Mark inferred links, missing events and alternative explanations.
+- [ ] **3D.3** Generate a redacted investigation summary with citations to local evidence, affected tasks and unresolved questions. Verify every factual statement against the fixture.
+- [ ] **Check 3D** Time users locating a failure and explaining what changed. Include a control case where the configuration difference is unrelated to the failure.
+
+### 3E · Operational awareness
+
+- [ ] **3E.1** Build an inbox for failures, blocked work, security findings and selected milestones. Group related alerts and retain links back to evidence.
+- [ ] **3E.2** Add project health summaries, thresholds, acknowledgement, quiet periods and notification preferences. Test deduplication after reconnect and privacy of notification previews.
+- [ ] **Exit 3** Run the [pilot exercises](product.md#how-we-will-judge-progress). Verify users can identify active agents, actions, context, failures, potential risks and affected tasks. Report monitoring-only return use separately from setup.
+
+## Phase 4 — Advanced multi-agent observability
+
+### 4.1 Relationships and delegation
+
+- [ ] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
+- [ ] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
+- [ ] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.
+
+### 4.2 System analysis
+
+- [ ] **4.21** Detect stalls, repeated failures, redundant tool calls and coordination bottlenecks. Include an expected retry and a legitimately slow task as controls.
+- [ ] **4.22** Aggregate duration, tool usage, resources and cost without double-counting parallel or nested work. Label incomplete totals and distinguish elapsed time from summed work.
+
+### 4.3 System security
+
+- [ ] **4.31** Compare granted capabilities and observed use across handoffs. Flag unexpected expansions and risky delegation with links to the underlying evidence.
+- [ ] **4.32** Correlate findings into incidents and trace affected downstream work. Test investigation across partial traces and produce a redacted audit record.
+
+### 4.4 Open integrations and team deployment
+
+- [ ] **4.41** Document versioned ingestion and query APIs, authentication, third-party security events, replay behavior and OpenTelemetry mappings. Publish synthetic conformance fixtures.
+- [ ] **4.42** Validate a second independent integration against the contract. Test schema evolution and graceful handling of unknown fields.
+- [ ] **4.43** Before shared deployment, define identity, project isolation, authorization, administrative ownership, audit access and retention choices. Test cross-project denial, export, deletion and recovery.
+- [ ] **Exit 4** Have a team reconstruct a cross-runtime failure and a delegation-related incident in two orchestration ecosystems. Confirm the evidence, unknowns and access boundaries without AgentBase controlling execution.
+
+## Release review
+
+For each milestone record the tested versions, fixture or pilot size, results, known gaps and next decision. Compare outcomes with the [proposed targets](product.md#how-we-will-judge-progress). Revisit priorities after the first investigation preview. Verify naming, packages and distribution separately before changing the published CLI.
