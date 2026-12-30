@@ -24,14 +24,23 @@ export function connect({ project, env }, runtime, flag = '--metadata-only', ...
   for (const stream of [process.stderr, process.stdout]) {
     stream.on('data', data => { output += data; });
   }
+  function checkExit(exit, status) {
+    assert.deepEqual(exit, [status, null], 'Unexpected reader exit');
+    assert.ok(!output.includes('PRIVATE-RUNTIME-TEXT'));
+    assert.ok(!output.includes(project));
+    if (status === 0 || runtime === 'claude-hook') assert.equal(output, '');
+  }
   return {
     feed: records => process.stdin.write(records.join('')),
+    flush: records => new Promise((resolve, reject) =>
+      process.stdin.write(records.join(''), err => err ? reject(err) : resolve())),
+    waitForStop: async status => {
+      const expiry = delay(5000, null, { ref: false });
+      checkExit(await Promise.race([result, expiry]), status);
+    },
     end: async (records = [], status = 0) => {
       process.stdin.end(records.join(''));
-      assert.deepEqual(await result, [status, null], 'Unexpected reader exit');
-      assert.ok(!output.includes('PRIVATE-RUNTIME-TEXT'));
-      assert.ok(!output.includes(project));
-      if (status === 0) assert.equal(output, '');
+      checkExit(await result, status);
     },
   };
 }

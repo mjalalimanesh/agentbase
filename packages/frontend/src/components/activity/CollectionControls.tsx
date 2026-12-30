@@ -76,13 +76,13 @@ export function CollectionControls({ id, data }: { id: string; data: Activity })
         title={extra ? (decision.connections ? "Allow additional context?" : "Disable additional context?") : removing ? "Delete saved activity?" : starting ? "Allow metadata collection?" : "Stop collecting activity?"}
         description={extra
           ? (decision.connections
-            ? "Allow manually connected Claude Code hooks and checkout observations. Store local fingerprints of branches, checkout directories and session relationships. Allow comparisons with other consenting worktrees you select. Saving comparable configuration requires separate confirmation. The optional Linux process check compares a selected PID, pipe, working directory, start time and environment. No process list, environment variables or raw names are saved. Open readers will need to reconnect."
-            : "All open readers will need to reconnect. New hook records and branch or process checks will be refused. Ordinary stream collection stays on. This removes worktree comparison data. Other saved observations stay until deleted or expired.")
+            ? "Allow manually connected Claude Code hooks and checkout observations. Store local fingerprints of branches, checkout directories and session relationships. Allow comparisons with other consenting worktrees you select. Saving comparable configuration requires separate confirmation. The optional Linux process check compares a selected PID, pipe, working directory, start time and environment. No process list, environment variables or raw names are saved. Open readers must reconnect. Closing a pipe may interrupt its writer."
+            : "Open readers must reconnect. Closing a pipe may interrupt its writer. New hook records and branch or process checks will be refused. Ordinary stream collection stays on. This removes worktree comparison data. Other saved observations stay until deleted or expired.")
           : removing
           ? "Delete events through receipt #" + decision.through + ". Newer events and saved configuration stay in place. This cannot be undone."
           : starting
             ? "The local reader keeps pseudonymous IDs, event times, tool and command categories, risk indicators, outcomes and available usage for up to seven days. It checks selected tool inputs for signals such as a sensitive path, then discards prompts, command text, paths and outputs. You can stop and delete activity at any time."
-            : "Open readers will lose permission to save events. Worktree comparison data will be removed. Other saved observations stay until deleted or expired."}
+            : "Open readers will stop. Closing a pipe may interrupt the connected runtime. Worktree comparison data will be removed. Other saved observations stay until deleted or expired."}
         confirmLabel={extra ? (decision.connections ? "Allow context" : "Disable context") : removing ? "Delete events" : starting ? "Allow metadata" : "Stop readers"}
         confirmVariant={removing ? "danger" : "primary"}
         loading={change.isPending} onConfirm={() => { if (decision) change.mutate(decision); }} />
