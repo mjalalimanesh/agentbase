@@ -8,14 +8,15 @@ use agentbase_backend::{
     configuration::capture,
     context, inbox, inventory,
     local::{LocalError, Project, now_ms},
+    model::{ResourceId, RevisionId},
     registry::REGISTRY,
     settings,
     storage::{Store, StoreError},
+    traces::{self, TraceError},
 };
 #[cfg(target_os = "linux")]
 use agentbase_backend::{
     edits::{self, Edit, EditError, batch},
-    model::RevisionId,
     profiles,
 };
 use serde::Deserialize;
@@ -110,6 +111,25 @@ enum Operation {
     },
     History {},
     Activity {},
+    Traces {},
+    ShowTrace {
+        project: ResourceId,
+        id: ResourceId,
+    },
+    PreviewTrace {
+        import: traces::Import,
+    },
+    ImportTrace {
+        import: traces::Import,
+        review: RevisionId,
+        confirm: bool,
+    },
+    DeleteTrace {
+        project: ResourceId,
+        id: ResourceId,
+        revision: RevisionId,
+        confirm: bool,
+    },
     Investigate {
         selection: agentbase_backend::investigation::Selection,
     },
@@ -143,6 +163,8 @@ enum Error {
     Local(#[from] LocalError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Trace(#[from] TraceError),
     #[error("Invalid request")]
     Invalid,
 }
@@ -160,6 +182,11 @@ impl Error {
             Error::Edit(EditError::Unsupported | EditError::Script | EditError::Full) => 422,
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
+            Error::Trace(TraceError::Storage) => 503,
+            Error::Trace(TraceError::Scope | TraceError::Consent) => 403,
+            Error::Trace(TraceError::Missing) => 404,
+            Error::Trace(TraceError::Stale | TraceError::Conflict) => 409,
+            Error::Trace(_) => 422,
             Error::Invalid => 400,
             Error::Store(StoreError::Conflict) => 409,
             Error::Store(
@@ -297,6 +324,23 @@ fn handle(request: Request) -> Result<Value, Error> {
             Ok(json!({"updated":true}))
         }
         Operation::Activity {} => Ok(json!(store.activity(now)?)),
+        Operation::Traces {} => Ok(json!(store.traces(now)?)),
+        Operation::ShowTrace { project, id } => Ok(json!(store.trace(&project, &id, now)?)),
+        Operation::PreviewTrace { import } => Ok(json!(store.preview_trace(&import, now)?)),
+        Operation::ImportTrace {
+            import,
+            review,
+            confirm: true,
+        } => Ok(json!(store.import_trace(&import, &review, now)?)),
+        Operation::DeleteTrace {
+            project,
+            id,
+            revision,
+            confirm: true,
+        } => {
+            store.delete_trace(&project, &id, &revision, now)?;
+            Ok(json!({"deleted":true}))
+        }
         Operation::Inbox {} => {
             let health = agentbase_backend::health::inspect(&root, &home)?;
             Ok(json!(store.inbox(now_ms()?, Some(&health))?))

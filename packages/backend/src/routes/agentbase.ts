@@ -109,6 +109,24 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     }
     return run(req, reply, { type: "deleteBackup", id });
   });
+  const traces = path + "/traces/v1";
+  app.get(traces, async (req: ProjectRequest, reply) => run(req, reply, { type: "traces" }));
+  app.post(traces + "/query", async (req: ProjectRequest, reply) => {
+    const { project, id } = (req.body ?? {}) as Record<string, unknown>;
+    return run(req, reply, { type: "showTrace", project, id });
+  });
+  app.post(traces + "/preview", async (req: ProjectRequest, reply) =>
+    run(req, reply, { type: "previewTrace", import: req.body }));
+  app.post(traces + "/import", async (req: ProjectRequest, reply) => {
+    const { batch, review, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true) return reply.code(400).send({ error: "Confirm the reviewed trace import" });
+    return run(req, reply, { type: "importTrace", import: batch, review, confirm });
+  });
+  app.delete(traces, async (req: ProjectRequest, reply) => {
+    const { project, id, revision, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true) return reply.code(400).send({ error: "Confirm the selected trace deletion" });
+    return run(req, reply, { type: "deleteTrace", project, id, revision, confirm });
+  });
   app.get(path + "/activity", async (req: ProjectRequest, reply) => run(req, reply, { type: "activity" }));
   app.post(path + "/activity/investigate", async (req: ProjectRequest, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>;

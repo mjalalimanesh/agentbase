@@ -152,6 +152,8 @@ Store historical session metadata under a retention policy. Allow search by proj
 
 ### Phase 4 — Advanced multi-agent observability
 
+Try the [local workflow investigation](traces.md) with synthetic evidence. The preview reads a [versioned file](trace-format.md). Team deployment and human validation remain open.
+
 **4.1 Relationships and delegation.** Trace a task from a parent to subagents and across handoffs. Link verified parentage, dependencies, retries, concurrent work and instrumented communication. Preserve independent timelines when identifiers are missing. Distinguish explicit links, proposed correlations and unresolved relationships in the graph.
 
 **4.2 System analysis.** Understand where a workflow stalled, which dependency delayed it and which activities repeated. Compare tool use, failure patterns, elapsed time and resource costs across branches. Avoid double-counting nested work. Show partial totals when providers omit metrics.

@@ -2,6 +2,8 @@
 
 AgentBase reads deliberately prepared JSON files. No model client, running agent, provider account or telemetry exporter is needed. A file can describe a workflow that never ran. All imported evidence is a claim by its source.
 
+See [Investigate a workflow](traces.md) for the UI, HTTP API, retention and access boundaries.
+
 ## Examples
 
 - The [workflow example](../packages/frontend/src/lib/examples/workflow.json) contains 12 synthetic spans in three source formats. A planning agent hands off a validation run to a second ecosystem. One task fails twice, a reviewer sends a message and a second handoff has no observed destination. A proposed association remains separate. Two external findings and one flagged permission expansion form one review group.

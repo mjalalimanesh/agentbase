@@ -37,6 +37,8 @@ Security indicates [configuration checks](health.md) on selected files and [expe
 
 **Ask** indicates that compatible declarations can be reviewed for [live MCP discovery](mcp.md). This requires a separate, expiring confirmation for each tool query or authorization. The SDK and transports are mocked in tests. A dash means no tested integration for that signal. Application WebSocket events report SkillHub operations.
 
+The project [Traces view](traces.md) reads selected AgentBase, OpenAI Agents SDK, LangSmith and OpenTelemetry records. [Synthetic conformance cases](trace-format.md#examples) cover imports. An imported trace does not grant a coding-agent adapter a live tracing capability in this matrix.
+
 ## What was exercised
 
 - [Skills](../packages/backend/src/services/scanner.ts) come from directory bundles with a readable SKILL.md. Project and global sources can be shared. The legacy `detected` flag counts matching paths, including some shared roots. It cannot establish installation or activity. Primary paths and project precedence are checked separately from canonical file identity. DeepSeek Harness only accepts direct bundles. Its global .system directory is reserved.

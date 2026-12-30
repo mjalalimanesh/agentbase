@@ -10,10 +10,12 @@ pub use analysis::{
 mod input;
 mod model;
 mod security;
+mod store;
 pub use graph::{Gap, Graph, LinkState, Reason, Relationship, assemble};
 pub use input::project;
 pub use model::*;
 pub use security::{Incident, Risk, Security, Transfer, assess};
+pub use store::{Change, Detail, Import, Index, MAX_TRACES, Preview, Report, Summary};
 
 pub const MAX_SPANS: usize = 192;
 pub const MAX_LINKS: usize = 512;
@@ -48,6 +50,10 @@ pub enum TraceError {
     Conflict,
     #[error("Trace unavailable in this project")]
     Missing,
+    #[error("Review the input privacy notice before inspecting a trace")]
+    Consent,
+    #[error("Select one, seven or thirty days of retention")]
+    Retention,
     #[error("Trace storage is unavailable")]
     Storage,
 }

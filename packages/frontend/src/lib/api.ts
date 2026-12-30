@@ -1,4 +1,5 @@
 import type { ChangeSet, ChangeHistory, BatchPreview, BatchRequest } from "@/lib/changes";
+import type * as Traces from "@/lib/traces";
 import type * as Inbox from "@/lib/inbox";
 import type * as Profiles from "@/lib/profiles";
 import type { Health } from "@/lib/health";
@@ -63,7 +64,26 @@ function profileRequest<T>(project: string, body: object, write = false) {
   });
 }
 
+const traceEndpoint = (project: string) => projectEndpoint(project, "traces/v1");
+
 export const api = {
+  traces: (id: string) => request<Traces.Index>(traceEndpoint(id)),
+  trace: (projectId: string, project: string, id: string) =>
+    request<Traces.Detail>(traceEndpoint(projectId) + "/query", {
+      method: "POST", body: JSON.stringify({ project, id }),
+    }),
+  previewTrace: (id: string, batch: Traces.Batch) =>
+    request<Traces.Preview>(traceEndpoint(id) + "/preview", {
+      method: "POST", body: JSON.stringify(batch),
+    }),
+  importTrace: (id: string, batch: Traces.Batch, review: string) =>
+    request<Traces.Summary>(traceEndpoint(id) + "/import", {
+      method: "POST", body: JSON.stringify({ batch, review, confirm: true }),
+    }),
+  deleteTrace: (projectId: string, project: string, { id, revision }: Traces.Summary) =>
+    request<{ deleted: true }>(traceEndpoint(projectId), {
+      method: "DELETE", body: JSON.stringify({ project, id, revision, confirm: true }),
+    }),
   inbox: (project: string) => request<Inbox.Report>(projectEndpoint(project, "inbox")),
   inboxOverview: () => request<Inbox.Overview>("/api/agentbase/inbox"),
   notices: () => request<{ enabled: false } | { enabled: true; keys: string[] }>("/api/agentbase/notices"),

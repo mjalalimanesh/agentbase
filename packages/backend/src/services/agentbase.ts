@@ -17,6 +17,11 @@ let running = 0;
 export type ProjectOperation =
   | { type: "inventory" | "health" | "history" | "capture" | "settings" | "hooks" | "codexSettings" | "backups" }
   | { type: "activity" | "context" | "settingsLayers" | "inbox" }
+  | { type: "traces" }
+  | { type: "showTrace"; project: unknown; id: unknown }
+  | { type: "previewTrace"; import: unknown }
+  | { type: "importTrace"; import: unknown; review: unknown; confirm: true }
+  | { type: "deleteTrace"; project: unknown; id: unknown; revision: unknown; confirm: true }
   | { type: "updateInbox"; change: unknown }
   | { type: "updatePin"; change: unknown }
   | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }

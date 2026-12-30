@@ -35,6 +35,10 @@ Run `cargo test --workspace --locked --test security -- --nocapture` for the ann
 
 [MCP consent tests](mcp.md#check-the-boundary) run in the API and browser suites with a mocked SDK and synthetic credentials.
 
+For session context, `cargo test --workspace --locked --test origin` uses synthetic checkouts and a Linux byte forwarder. The [API exercise](../scripts/test-relationships.mjs) covers concurrency and offline collection. [Chromium](../scripts/test-relationships-browser.mjs) checks cross-session links and revocation. The [installed CLI experiment](runtime-experiment.md#hook-experiment) is optional and isolated from the normal regression suite.
+
+[Workflow trace verification](traces.md#access-boundaries) covers prepared files in three external formats, HTTP replay, expiry, deletion, audit downloads and recovery. These tests require no runtime or collector.
+
 ## Legacy contract held by the CLI suite
 
 - `node packages/backend/dist/index.js` uses HOST and PORT, defaulting to 127.0.0.1 and 3742. It writes a PID under the isolated home and removes it on SIGTERM. Production serves the frontend and SPA fallback on non-API paths. Unknown API paths return 404.
@@ -44,5 +48,3 @@ Run `cargo test --workspace --locked --test security -- --nocapture` for the ann
 - The existing /ws handshake requires the legacy token query parameter. The test observes connected, remove and done with progress 100. These events describe application operations. Never infer a runtime action, load or live session from them.
 
 The [recorded baseline](plan.md#phase-0--completed-baseline) includes a Node 22 failure when copying a staged DeepSeek bundle onto the directory reserved by the installer. The regression suite now requires successful copies, a single winner for concurrent installs, refusal of existing and late symlink targets, cleanup on failure and no remaining staging directories. Windows batch behavior needs a separate Windows run.
-
-For session context, `cargo test --workspace --locked --test origin` uses synthetic checkouts and a Linux byte forwarder. The [API exercise](../scripts/test-relationships.mjs) covers concurrency and offline collection. [Chromium](../scripts/test-relationships-browser.mjs) checks cross-session links and revocation. The [installed CLI experiment](runtime-experiment.md#hook-experiment) is optional and isolated from the normal regression suite.

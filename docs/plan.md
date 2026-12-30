@@ -199,8 +199,10 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 - [x] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
   - The [v1 identity contract](trace-format.md) and [Rust suite](../crates/agentbase-backend/tests/traces.rs) cover namespace isolation, distinct attempts, concurrent branches, cyclic or missing parents and skew. Source names never identify recipients.
-- [ ] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
-- [ ] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.
+- [x] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
+  - [Chromium](../scripts/test-traces-browser.mjs) verified shared selection between map, evidence and timeline, inferred link visibility, recorded transfers, unresolved delivery and the narrow layout.
+- [x] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.
+  - Follow the [synthetic workflow](traces.md) from an Agents SDK handoff to a LangSmith run, two failed tests and a reviewer. A second handoff still has a visible missing recipient even when its proposed link is shown.
 
 ### 4.2 System analysis
 
@@ -211,15 +213,19 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 4.3 System security
 
-- [ ] **4.31** Compare granted capabilities and observed use across handoffs. Flag unexpected expansions and risky delegation with links to the underlying evidence.
-- [ ] **4.32** Correlate findings into incidents and trace affected downstream work. Test investigation across partial traces and produce a redacted audit record.
+- [x] **4.31** Compare granted capabilities and observed use across handoffs. Flag unexpected expansions and risky delegation with links to the underlying evidence.
+  - The [handoff review](trace-format.md#reading-the-analysis) and [tests](../crates/agentbase-backend/tests/traces.rs) verify unexpected network use, unused added access, missing evidence and expected grants. Select either endpoint for its source.
+- [x] **4.32** Correlate findings into incidents and trace affected downstream work. Test investigation across partial traces and produce a redacted audit record.
+  - [Security and audit tests](../crates/agentbase-backend/tests/traces.rs) cover incomplete paths, unrelated signals, grouped findings and downstream work. The browser verifies the redacted download matches the local preview.
 
 ### 4.4 Open integrations and team deployment
 
-- [ ] **4.41** Document versioned ingestion and query APIs, authentication, third-party security events, replay behavior and OpenTelemetry mappings. Publish synthetic conformance fixtures.
+- [x] **4.41** Document versioned ingestion and query APIs, authentication, third-party security events, replay behavior and OpenTelemetry mappings. Publish synthetic conformance fixtures.
+  - The [local API](traces.md#local-http-api-v1) and [v1 reference](trace-format.md) include example files, supplemental security events and OTLP mappings. [HTTP tests](../scripts/test-traces.mjs) cover authentication, replay and incremental imports.
 - [x] **4.42** Validate a second independent integration against the contract. Test schema evolution and graceful handling of unknown fields.
   - [Agents SDK, LangSmith and OTLP projections](trace-format.md#sources) passed the [synthetic conformance suite](../crates/agentbase-backend/tests/traces.rs) including additive fields, unsupported versions and trace ID mismatch. This covers file formats only.
-- [ ] **4.43** Before shared deployment, define identity, project isolation, authorization, administrative ownership, audit access and retention choices. Test cross-project denial, export, deletion and recovery.
+- [x] **4.43** Before shared deployment, define identity, project isolation, authorization, administrative ownership, audit access and retention choices. Test cross-project denial, export, deletion and recovery.
+  - [Access boundaries](traces.md#access-boundaries) define the local owner and proposed shared roles. Local [HTTP](../scripts/test-traces.mjs), [storage](../crates/agentbase-backend/tests/trace_store.rs) and [browser](../scripts/test-traces-browser.mjs) checks cover project denial, audit export, expiry, deletion and reimport. Shared deployment is unimplemented.
 - [ ] **Exit 4** Have a team reconstruct a cross-runtime failure and a delegation-related incident in two orchestration ecosystems. Confirm the evidence, unknowns and access boundaries without AgentBase controlling execution.
 
 ## Release review
