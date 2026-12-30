@@ -223,7 +223,10 @@ impl Store {
                 .sessions
                 .iter()
                 .filter(|s| {
-                    s.status == Status::Completed && s.failed_tools == 0 && previous.eligible(s)
+                    s.status == Status::Completed
+                        && s.failed_tools == 0
+                        && s.errors == 0
+                        && previous.eligible(s)
                 })
                 .map(|s| Candidate {
                     id: s.session.id.clone(),

@@ -263,57 +263,6 @@ fn origins(tx: &Transaction<'_>) -> Result<BTreeMap<i64, Origin>, StoreError> {
         .collect()
 }
 
-/// Summary for the activity home. Avoid creating a database for projects the
-/// user has never opened. Full events are fetched only for a selected project.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Overview {
-    pub enabled: bool,
-    pub total: usize,
-    pub running: usize,
-    pub attention: usize,
-    pub sessions: Vec<SessionState>,
-}
-
-pub fn overview(
-    home: &std::path::Path,
-    project: &crate::local::Project,
-    now: u64,
-) -> Result<Overview, StoreError> {
-    let Some(mut store) = Store::existing(home, &project.workspace)? else {
-        return Ok(Overview {
-            enabled: false,
-            total: 0,
-            running: 0,
-            attention: 0,
-            sessions: vec![],
-        });
-    };
-    let activity = store.activity(now)?;
-    let mut sessions = activity.sessions;
-    let total = sessions.len();
-    let running = sessions
-        .iter()
-        .filter(|s| s.status == Status::Running)
-        .count();
-    let attention = sessions
-        .iter()
-        .filter(|s| {
-            s.failed_tools > 0
-                || s.gaps > 0
-                || matches!(s.status, Status::Failed | Status::Waiting | Status::Unknown)
-        })
-        .count();
-    sessions.truncate(20);
-    Ok(Overview {
-        enabled: activity.consent.enabled,
-        total,
-        running,
-        attention,
-        sessions,
-    })
-}
-
 // Keep the event list and its snapshot links in one transaction when reading
 // or acknowledging inbox evidence.
 pub(crate) fn read(

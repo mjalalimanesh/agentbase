@@ -41,6 +41,7 @@ export interface SessionState {
   events: number;
   gaps: number;
   failedTools: number;
+  errors: number;
   stale: boolean;
   disconnected: boolean;
   conflict: boolean;
@@ -100,6 +101,7 @@ export interface Run {
   status: State;
   gaps: number;
   failedTools: number;
+  errors: number;
   steps: InvestigationStep[];
   focusIndex: number;
   snapshots: number;
@@ -120,6 +122,13 @@ export interface Investigation {
   summary: string;
 }
 
+export type ActivityGroup = "recent" | "running" | "attention";
+export interface OverviewSession extends SessionState {
+  groups: ActivityGroup[];
+  action: null | Pick<ActivityEntry["event"], "sequence" | "receivedAt" | "evidence" | "kind" |
+    "tool" | "outcome" | "exitCode"> & { command: Command | null; commandSource: string | null };
+}
+
 export type ActivityOverview = { enabled: false } | {
   enabled: true;
   observedAt: number;
@@ -127,7 +136,7 @@ export type ActivityOverview = { enabled: false } | {
   projects: Array<{
     id: string;
     name: string;
-    activity: null | { enabled: boolean; total: number; running: number; attention: number; sessions: SessionState[] };
+    activity: null | { enabled: boolean; total: number; running: number; attention: number; sessions: OverviewSession[] };
   }>;
 };
 
@@ -137,6 +146,4 @@ export const kindName: Record<EventKind, string> = {
   fileChange: "File change", error: "Runtime error", waiting: "Waiting", idle: "Idle", ended: "Run ended",
   gap: "Evidence gap", disconnected: "Stream ended early",
 };
-export const needsAttention = (s: SessionState) =>
-  s.failedTools > 0 || s.gaps > 0 || ["waiting", "failed", "unknown"].includes(s.status);
 export const timeText = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });

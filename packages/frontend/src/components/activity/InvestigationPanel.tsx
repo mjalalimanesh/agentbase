@@ -42,7 +42,7 @@ function RunCard({ run, baseline = false, project, worktree }: {
       <div>
         {worktree && <p className="text-xs text-ink-muted mb-2">Worktree #{worktree.slice(0, 12)}</p>}
         <Link to={prefix + timeline(run.id)} className={linkStyle}>{runtimeName[run.runtime]} · #{run.id.slice(0, 10)} <ArrowUpRight size={13} /></Link>
-        <p className="text-xs mt-1 text-ink-muted">Events {run.steps.length} · Failed tools {run.failedTools} · Gaps {run.gaps}</p>
+        <p className="text-xs mt-1 text-ink-muted">Events {run.steps.length} · Failed tools {run.failedTools} · Errors {run.errors} · Gaps {run.gaps}</p>
       </div>
       <div className={cn("border-l-2 pl-3 space-y-1", baseline ? "border-success" : "border-danger")}>
         <p className="font-medium">{kindName[step.kind]}{step.tool && " · " + step.tool}
@@ -176,7 +176,7 @@ export function InvestigationPanel({ id, subject, activity }: { id: string; subj
     refetchInterval: peer ? 6000 : false,
   });
   const local = activity.sessions.filter(s => s.session.id !== subject && s.status === "completed" &&
-    !s.failedTools && !s.conflict).map(s => ({ id: s.session.id, runtime: s.session.runtime, lastAt: s.lastAt, gaps: s.gaps }));
+    !s.failedTools && !s.errors && !s.conflict).map(s => ({ id: s.session.id, runtime: s.session.runtime, lastAt: s.lastAt, gaps: s.gaps }));
   const completed = peer ? (options.isError ? [] : options.data ?? []) : local;
   const rows = activity.entries.filter(e => e.event.session.id === subject || e.event.session.id === baseline);
   const failures = rows.filter(r => r.event.session.id === subject && ["failed", "denied"].includes(r.event.outcome))
@@ -228,7 +228,7 @@ export function InvestigationPanel({ id, subject, activity }: { id: string; subj
       <div className="grid sm:grid-cols-2 gap-3 text-xs text-ink-muted">
         <label className="min-w-0">Failure to inspect
           <select className={selectStyle} value={focus ?? ""} onChange={e => choose("focus", e.target.value)}>
-            <option value="">First failed tool or run outcome</option>
+            <option value="">First failed tool, failed run or error</option>
             {failures.map(({ event: e }) => <option key={e.evidence} value={e.evidence}>#{e.sequence} · {kindName[e.kind]} · {e.tool && e.tool + " · "}{e.outcome}</option>)}
           </select>
         </label>
@@ -242,7 +242,7 @@ export function InvestigationPanel({ id, subject, activity }: { id: string; subj
       </div>
       {!completed.length && ((!selected || !canLink) || (peer && options.isSuccess)) && <p className="text-sm text-ink-muted">
         {peer ? "No eligible completed runs. Check that the comparison session started with checkout context under the current grant." :
-          "No other completed sessions without failed tools are available for comparison."}
+          "A baseline needs a completed session with no reported runtime errors, failed tools or conflicting evidence."}
       </p>}
       {query.isError || (peer && baseline && options.isError) ? <Card role="alert" className="space-y-3 text-sm">
         <p>Could not reconstruct these steps. {query.error?.message ?? options.error?.message}</p>

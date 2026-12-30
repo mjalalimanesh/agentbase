@@ -61,6 +61,7 @@ pub struct Run {
     pub status: Status,
     pub gaps: u64,
     pub failed_tools: usize,
+    pub errors: usize,
     pub steps: Vec<Step>,
     pub focus_index: usize,
     pub snapshots: usize,
@@ -196,6 +197,7 @@ fn reconstruct(activity: &Activity, id: &SessionId) -> Result<Run, StoreError> {
         status: session.status,
         gaps: session.gaps,
         failed_tools: session.failed_tools,
+        errors: session.errors,
         steps,
         focus_index: 0,
         snapshots: snapshots.len(),
@@ -235,7 +237,7 @@ impl Run {
     }
 
     fn align(&mut self, failure: &Step) -> Result<Match, StoreError> {
-        if self.status != Status::Completed || self.failed_tools > 0 {
+        if self.status != Status::Completed || self.failed_tools > 0 || self.errors > 0 {
             return Err(StoreError::Ineligible);
         }
         let mut results = self.steps.iter().enumerate().filter(|(_, s)| {

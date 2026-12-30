@@ -3,32 +3,44 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Activity as Pulse, ArrowRight, FolderOpen, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
-import { needsAttention, timeText, type ActivityOverview } from "@/lib/activity";
+import { timeText, type ActivityGroup, type ActivityOverview } from "@/lib/activity";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SessionRow } from "@/components/activity/SessionRow";
+import { HomeRow } from "@/components/activity/SessionRow";
 import { cn } from "@/lib/utils";
 
-type Overview = Extract<ActivityOverview, { enabled: true }>;
-
-function OverviewBody({ data }: { data: Overview }) {
-  const [filter, setFilter] = useState<"recent" | "active" | "attention">("recent");
+function OverviewBody({ data }: { data: ActivityOverview | null | undefined }) {
+  const [filter, setFilter] = useState<ActivityGroup>("recent");
   const [project, setProject] = useState("");
   const [limit, setLimit] = useState(20);
+  if (data === null) return <Card role="alert">Activity unavailable. Check the local service and refresh.</Card>;
+  if (!data) return <p role="status">Checking project streams…</p>;
+  if (!data.enabled) return <Card className="space-y-3 text-sm">
+    <h2 className="font-semibold">AgentBase backend is off</h2>
+    <p>Start the development server with the Rust backend to review sessions and configuration.</p>
+    <Link className="text-accent" to="/library">Open configuration library</Link>
+  </Card>;
   const selected = data.projects.filter(p => !project || p.id === project);
   const projects = selected.filter(p => p.activity);
-  const unobserved = data.excluded + selected.length - projects.length;
+  const unobserved = (project ? 0 : data.excluded) + selected.length - projects.length;
   const count = (key: "running" | "attention" | "total") => projects.reduce((n, p) => n + (p.activity?.[key] ?? 0), 0);
   const total = count("total");
   const enabled = projects.filter(p => p.activity?.enabled);
-  const sessions = projects.flatMap(p => p.activity!.sessions.map(state => ({ id: p.id, name: p.name, state })))
+  const results = projects.flatMap(p => p.activity!.sessions
+    .filter(state => state.groups.includes(filter))
+    .map(state => ({ id: p.id, name: p.name, state })))
     .sort((a, b) => b.state.lastAt - a.state.lastAt);
-  const results = sessions.filter(({ state }) =>
-    filter === "recent" || (filter === "active" ? state.status === "running" : needsAttention(state)));
+  const matched = count(filter === "recent" ? "total" : filter);
   const summary = [
-    ["recent", "Sessions", total], ["active", "Running", count("running")], ["attention", "Needs review", count("attention")],
+    ["recent", "Sessions", total], ["running", "Running", count("running")], ["attention", "Needs review", count("attention")],
   ] as const;
+  if (project && !selected.length) return (
+    <Card role="alert" className="space-y-3 text-sm">
+      <p>This project is no longer available. Check its directory and trust settings.</p>
+      <Button variant="secondary" onClick={() => { setProject(""); setLimit(20); }}>Show all projects</Button>
+    </Card>
+  );
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -39,11 +51,11 @@ function OverviewBody({ data }: { data: Overview }) {
         </select>
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <span className={cn("w-2 h-2 rounded-full", enabled.length ? "bg-success" : "bg-ink-dim")} />
-          {enabled.length} of {projects.length} projects enabled · Checked {timeText(data.observedAt)}
+          {enabled.length} of {selected.length} {selected.length === 1 ? "project" : "projects"} enabled · Checked {timeText(data.observedAt)}
         </div>
       </div>
       {unobserved > 0 && <p role="alert" className="border-l-2 border-warning pl-3 text-sm">
-        {unobserved} projects unavailable. Check project trust and storage permissions. Counts are incomplete.
+        {unobserved} {unobserved === 1 ? "project" : "projects"} unavailable. Check project trust and storage permissions. Counts are incomplete.
       </p>}
       {total > 0 && (
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -63,14 +75,20 @@ function OverviewBody({ data }: { data: Overview }) {
         <section className="min-w-0 space-y-3">
           {total > 0 ? (
             <>
-              <h2 className="font-semibold">{filter === "recent" ? "Recent sessions" : filter === "active" ? "Running sessions" : "Needs review"}</h2>
+              <h2 className="font-semibold">{filter === "recent" ? "Recent sessions" : filter === "running" ? "Running sessions" : "Needs review"}</h2>
               <Card className="divide-y divide-line p-0 overflow-hidden">
-                {results.slice(0, limit).map(row => <SessionRow key={row.state.session.id} {...row} />)}
-                {!results.length && <p className="p-5 text-sm text-ink-muted">No matching sessions in the recent list.</p>}
+                {results.slice(0, limit).map(row => <HomeRow key={row.state.session.id} {...row} />)}
+                {!results.length && <p className="p-5 text-sm text-ink-muted">No matching sessions in the available projects.</p>}
               </Card>
               {results.length > limit && <Button variant="secondary" onClick={() => setLimit(n => n + 20)}>Show more</Button>}
-              {sessions.length < total && <p className="text-xs text-ink-muted">Showing the 20 most recent sessions per project. Open a project to see earlier events.</p>}
+              {results.length < matched && <p className="text-xs text-ink-muted">Showing up to 20 matches per project. Open a project to see earlier events.</p>}
             </>
+          ) : unobserved > 0 && projects.length === 0 ? (
+            <Card className="space-y-3 text-sm">
+              <h2 className="font-semibold">No project streams could be checked</h2>
+              <p className="text-ink-muted">Current activity is unknown.</p>
+              <Link className="text-accent hover:underline" to="/settings">Review project directories</Link>
+            </Card>
           ) : (
             <Card className="p-6 sm:p-8 space-y-4">
               <Pulse size={28} className="text-accent" />
@@ -90,16 +108,21 @@ function OverviewBody({ data }: { data: Overview }) {
           <h2 className="font-semibold">Project streams</h2>
           <Card className="divide-y divide-line p-0 overflow-hidden">
             {selected.map(p => (
-              <Link key={p.id} to={`/projects/${p.id}?view=activity`} className="flex gap-3 items-center p-4 hover:bg-raised/60">
-                <FolderOpen size={16} className="text-ink-muted shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium [overflow-wrap:anywhere]">{p.name}</span>
-                  <span className="block text-xs text-ink-muted mt-1">
-                    {p.activity ? (p.activity.enabled ? "Enabled" : "Off") + " · " + p.activity.total + " sessions" : "Unavailable"}
+              <div key={p.id} className="p-4 space-y-2">
+                <Link to={`/projects/${p.id}?view=activity`} className="flex gap-3 items-center hover:text-accent">
+                  <FolderOpen size={16} className="text-ink-muted shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                    <span className="block text-xs text-ink-muted mt-1">
+                      {p.activity ? (p.activity.enabled ? "Enabled" : "Off") + " · " + p.activity.total + " sessions" : "Unavailable"}
+                    </span>
                   </span>
-                </span>
-                <ArrowRight size={14} className="text-ink-dim" />
-              </Link>
+                  <ArrowRight size={14} className="text-ink-dim" />
+                </Link>
+                <Link aria-label={"Review configuration for " + p.name} className="inline-block ml-7 text-xs text-accent hover:underline" to={`/projects/${p.id}?view=health`}>
+                  Review configuration
+                </Link>
+              </div>
             ))}
             {!selected.length && <p className="p-4 text-sm text-ink-muted">No trusted projects found.</p>}
           </Card>
@@ -121,13 +144,7 @@ export default function ActivityHome() {
         actions={<Button variant="secondary" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>
           <RefreshCw size={14} />Refresh
         </Button>} />
-      {query.isError ? <Card role="alert">Activity unavailable. Check the local service and refresh.</Card>
-        : !query.data ? <p role="status">Checking project streams…</p>
-        : !query.data.enabled ? <Card className="space-y-3 text-sm">
-          <h2 className="font-semibold">AgentBase backend is off</h2>
-          <p>Start the development server with the Rust backend to review sessions and configuration.</p>
-          <Link className="text-accent" to="/library">Open configuration library</Link>
-        </Card> : <OverviewBody data={query.data} />}
+      <OverviewBody data={query.isError ? null : query.data} />
     </>
   );
 }

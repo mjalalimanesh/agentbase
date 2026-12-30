@@ -28,6 +28,7 @@ pub struct SessionState {
     pub events: usize,
     pub gaps: u64,
     pub failed_tools: usize,
+    pub errors: usize,
     pub stale: bool,
     pub disconnected: bool,
     pub conflict: bool,
@@ -55,6 +56,7 @@ pub fn summarize<'a>(
     let last = *ordered.last_key_value()?.1;
     let mut gaps = last.sequence.saturating_sub(ordered.len() as u64);
     let mut failed_tools = 0;
+    let mut errors = 0;
     let mut status = Status::Unknown;
     for e in ordered.values() {
         if e.session != last.session
@@ -74,7 +76,7 @@ pub fn summarize<'a>(
                 gaps = gaps.saturating_add(1);
                 status = Status::Unknown;
             }
-            Kind::Error => {}
+            Kind::Error => errors += 1,
             Kind::Idle => status = Status::Idle,
             Kind::Waiting => status = Status::Waiting,
             Kind::Ended => {
@@ -101,6 +103,7 @@ pub fn summarize<'a>(
         events: ordered.len(),
         gaps,
         failed_tools,
+        errors,
         stale,
         disconnected: last.kind == Kind::Disconnected,
         conflict,

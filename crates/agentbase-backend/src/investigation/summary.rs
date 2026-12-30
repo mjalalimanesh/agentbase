@@ -82,6 +82,15 @@ fn cite_run(output: &mut String, title: &str, run: &Run) {
         &end.evidence.as_str()[..16]
     )
     .unwrap();
+    if run.errors > 0 {
+        writeln!(
+            output,
+            "Runtime errors {} [session {id} through event {}]",
+            run.errors,
+            &end.evidence.as_str()[..16]
+        )
+        .unwrap();
+    }
     let mut indices = BTreeSet::from([0, run.steps.len() - 1]);
     indices.extend(run.focus_index.saturating_sub(3)..=run.focus_index);
     for index in indices {

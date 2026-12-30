@@ -68,7 +68,7 @@ export function Timeline({ id, session, entries, sessions, resetFilters }: {
       <div className="flex items-center flex-wrap gap-2">
         <h3 className="text-sm font-semibold">Timeline · #{sessionId.slice(0, 8)}</h3>
         <SessionBadge state={session} />
-        {!session.conflict && (session.status === "failed" || session.failedTools > 0) &&
+        {!session.conflict && (session.status === "failed" || session.failedTools > 0 || session.errors > 0) &&
           <Link className="flex items-center gap-1.5 text-sm font-medium text-accent ml-auto hover:underline"
             to={"?view=activity&session=" + sessionId + "&investigate=1"}>
             <GitCompareArrows size={15} /> What changed?

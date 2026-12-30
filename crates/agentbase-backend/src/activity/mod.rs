@@ -14,7 +14,8 @@ pub use adapter::{Adapter, AdapterError};
 pub use context::{Command, Context, Indicator};
 pub use state::{SessionState, Status, summarize};
 pub use store::{Activity, Consent, Entry, MAX_EVENTS, RETENTION_MS};
-pub use store::{Overview, overview};
+mod overview;
+pub use overview::{Action, Group, Overview, OverviewRow, overview};
 pub(crate) use store::{consent, read};
 
 use crate::model::{ResourceId, Session};

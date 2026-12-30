@@ -37,6 +37,8 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
     return data.sessions.filter(s => matching.has(s.session.id));
   }, [entries, data.sessions]);
   const current = target ? sessions.find(s => s.session.id === target) : sessions[0];
+  const visible = sessions.slice(0, limit);
+  if (current && !visible.includes(current)) visible.unshift(current);
   const selected = entries.filter(({ event }) => event.session.id === current?.session.id).sort((a, b) => a.event.sequence - b.event.sequence);
   const filtering = !!(filter || tool || runtime || period || outcome);
   const resetFilters = () => { setRuntime(""); setTool(""); setOutcome(""); setFilter(""); setPeriod(""); };
@@ -77,8 +79,8 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
       {!sessions.length ? <Card className="text-sm text-ink-muted">No events match these filters.</Card> : (
         <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4">
           <Card className="p-0 divide-y divide-line overflow-y-auto max-h-72 lg:max-h-[42rem]">
-            {sessions.slice(0, limit).map(s => <SessionRow id={id} key={s.session.id} state={s} selected={current === s} />)}
-            {sessions.length > limit && <Button className="m-3" variant="secondary" size="sm" onClick={() => setLimit(n => n + 25)}>More sessions</Button>}
+            {visible.map(s => <SessionRow id={id} key={s.session.id} state={s} selected={current === s} />)}
+            {sessions.length > visible.length && <Button className="m-3" variant="secondary" size="sm" onClick={() => setLimit(n => n + 25)}>More sessions</Button>}
           </Card>
           <Card>{current
             ? <Timeline key={current.session.id} id={id} session={current} entries={selected} sessions={data.sessions} resetFilters={resetFilters} />
