@@ -74,6 +74,7 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<"file" | "delete" | "save">();
   const [draft, setDraft] = useState<Draft>();
+  const [retrySelection, setRetrySelection] = useState<Selection>();
   const [deleting, setDeleting] = useState<Summary>();
   const client = useQueryClient();
   const selectedId = params.get("trace");
@@ -91,7 +92,13 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
       const preview = await api.previewTrace(id, await toBatch(index.project, selection));
       return { selection, preview };
     },
-    onSuccess: result => { setDraft(result); setDialog(undefined); },
+    onSuccess: async result => {
+      // A second tab may already have saved the same import.
+      if (result.preview.change === "replay") await client.invalidateQueries({ queryKey: key(id) });
+      setDraft(result);
+      setRetrySelection(undefined);
+      setDialog(undefined);
+    },
     onError: e => setError(e.message),
   });
   const save = useMutation({
@@ -108,7 +115,15 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
       select(summary.id);
       setDialog(undefined);
     },
-    onError: e => { setError(e.message); setDialog(undefined); },
+    onError: e => {
+      // A failed response can mean either a stale review or an accepted write
+      // whose response was lost. Only another preview can distinguish them.
+      setRetrySelection(draft?.selection);
+      setDraft(undefined);
+      inspect.reset();
+      setError(e.message);
+      setDialog(undefined);
+    },
   });
   const remove = useMutation({
     gcTime: 0,
@@ -119,13 +134,19 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
       client.removeQueries({ queryKey: [...key(id), index.project, selectedId] });
       await client.invalidateQueries({ queryKey: key(id) });
     },
-    onError: e => { setError(e.message); setDialog(undefined); },
+    onError: async e => {
+      setDeleting(undefined);
+      setDialog(undefined);
+      setError(e.message);
+      await client.invalidateQueries({ queryKey: key(id) });
+    },
   });
   const busy = inspect.isPending || save.isPending || remove.isPending;
   const close = () => { setError(undefined); setDialog(undefined); };
   const preview = (selection: Selection) => { setError(undefined); inspect.mutate(selection); };
   const back = () => {
     close();
+    setRetrySelection(undefined);
     setDraft(undefined);
     inspect.reset();
     select();
@@ -136,7 +157,7 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
   const saved = detail.data?.summary;
   return (
     <section aria-label="Workflow traces" className="space-y-4 min-w-0">
-      {!draft && !selectedId ? (
+      {!draft && !selectedId && !retrySelection ? (
         <TraceList index={index} select={select} busy={busy} upload={() => { close(); setDialog("file"); }}
           example={() => preview({ file: null, days: 7 })} />
       ) : (
@@ -152,15 +173,24 @@ function Workspace({ id, index, refresh }: { id: string; index: Index; refresh: 
           </> : saved && !detail.isError && <>
             <h2 className="font-semibold text-sm">Trace {short(saved.id)}</h2>
             <span className="text-xs text-ink-muted">Saved {timeText(saved.updatedAt)} · Expires {timeText(saved.expiresAt)}</span>
-            <Button className="ml-auto" size="sm" variant="ghost" disabled={busy} onClick={() => { setDeleting(saved); setDialog("delete"); }}>
+            <Button className="ml-auto" size="sm" variant="ghost" disabled={busy} onClick={() => { setError(undefined); setDeleting(saved); setDialog("delete"); }}>
               <Trash2 size={14} />Delete trace
             </Button>
           </>}
         </div>
       )}
 
-{error && !dialog && <p role="alert" className="text-danger text-sm">{error}</p>}
-      {inspect.isPending && !dialog && <p role="status" className="text-sm text-ink-muted">Inspecting example…</p>}
+      {error && !dialog && <p role="alert" className="text-danger text-sm">{error}</p>}
+      {retrySelection && <Card className="space-y-3">
+        <h2 className="font-semibold text-sm">Check the latest trace before saving</h2>
+        <p className="text-sm text-ink-muted">The save could not be confirmed. Preview the {retrySelection.file ? "selected file" : "example"} again to compare it with local evidence. This will not retry the save.</p>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => preview(retrySelection)}>
+          <RefreshCw size={14} />Review again
+        </Button>
+      </Card>}
+      {inspect.isPending && !dialog && <p role="status" className="text-sm text-ink-muted">
+        {retrySelection ? "Checking latest evidence…" : "Inspecting example…"}
+      </p>}
       {selectedId && !draft && (!record || detail.isError)
         ? <Card className="flex items-center flex-wrap gap-3">
           <p role="alert" className="text-sm">Trace unavailable. It may have expired or been deleted.</p>

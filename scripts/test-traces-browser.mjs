@@ -159,6 +159,69 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await show('Investigate a failed workflow');
   assert.equal((await client.list()).records.length,0);
 
+  // A second client saves part of the same workflow during file review.
+  const updated = JSON.parse(example);
+  updated.traceId = 'other-tab';
+  await btn('Review file').click();
+  await attach(JSON.stringify(updated));
+  await dialog.getByRole('combobox').selectOption('30');
+  await act('Preview locally');
+  await btn('Save trace').click();
+  const competing = {
+    project:(await client.list()).project,keepDays:1,reviewSensitive:true,
+    document:JSON.stringify({...updated,findings:[]}),
+  };
+  const preview = await client.preview(competing);
+  const first = await client.store(competing,preview.review);
+  await act('Save locally');
+  await show('Check the latest trace before saving');
+  assert.equal(await btn('Save trace').count(),0);
+  assert.equal(await map.count(),0);
+  await btn('Review again').click();
+  await show(/0 new spans .* 2 new findings/);
+  assert.deepEqual((await client.list()).records,[first]);
+  await btn('Save evidence').click();
+  await dialog.getByText(/existing trace still expires/).waitFor();
+  await act('Save locally');
+  await btn('Delete trace').waitFor();
+  const latest = (await client.list()).records[0];
+  assert.equal(latest.expiresAt,first.expiresAt);
+  assert.notEqual(latest.revision,first.revision);
+
+  // The original delete dialog cannot remove a newer revision.
+  await btn('Delete trace').click();
+  updated.findings.push({...updated.findings[0],id:'extra-signal'});
+  const late = {...competing,document:JSON.stringify(updated)};
+  const added = await client.store(late,(await client.preview(late)).review);
+  await act('Delete permanently');
+  await main.getByRole('alert').first().waitFor();
+  assert.deepEqual((await client.list()).records,[added]);
+  await btn('Delete trace').click();
+  await act('Delete permanently');
+  await show('Investigate a failed workflow');
+
+  // Losing the response after a committed save should offer a fresh preview,
+  // never replay the mutation. It can discover and open the saved record.
+  let posted=0;
+  let accepted;
+  await page.route(endpoint+'/import', async route => {
+    posted++;
+    accepted = (await route.fetch()).status();
+    await route.abort('failed');
+  });
+  await btn('Open example').click();
+  await btn('Save trace').click();
+  await act('Save locally');
+  await btn('Review again').click();
+  await show('Already saved. No changes.');
+  assert.equal(posted,1);
+  assert.equal(accepted,200);
+  await page.unroute(endpoint+'/import');
+  await btn('Open saved trace').click();
+  await btn('Delete trace').click();
+  await act('Delete permanently');
+  await show('Investigate a failed workflow');
+
   const timed = {version:1,traceId:'timing',observedThroughMs:18000,sources:[
     {id:'a',traceId:'scope',format:'agentbase',spans:[
       {id:'entry',parentId:null,role:'workflow',outcome:'finished',startMs:1000,endMs:5000},
