@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { shell } from './lib/inbox.mjs';
 import { projectBrowser } from './lib/project-browser.mjs';
 import { connect, hook } from './lib/activity.mjs';
 
@@ -81,5 +82,25 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await link('Review configuration').click();
   await show('Configuration health');
   assert.ok(page.url().endsWith('/projects/' + id + '?view=health'));
+
+  // Newer high-severity groups must not starve older categories.
+  await finish('PRIVATE-DENIED', [shell('blocked', 'npm test', 'denied')]);
+  for (let i = 0; i < 23; i++) await finish('PRIVATE-HIGH-' + i, [shell('alert','sudo true')]);
+  await page.goto('/inbox');
+  await show(/Showing up to 20 matches/);
+  assert.equal(await link(/Elevated privileges requested/).count(),20);
+  const category = main.getByLabel('Inbox category');
+  await category.selectOption('failure');
+  await show('Active groups · 1');
+  assert.equal(await link(/Runtime error/).count(),1);
+  await category.selectOption('milestone');
+  await show('Active groups · 52');
+  assert.equal(await link(/Run completed/).count(),20);
+  await category.selectOption('blocked');
+  await link(/Action denied/).waitFor();
+  await capture('overview-blocked');
+  await link(/Action denied/).click();
+  await show('Investigate step');
+  assert.ok(!(await main.innerText()).includes('PRIVATE'));
 });
 console.log('Busy home filters, latest actions, recovered errors, evidence links and scope changes passed.');

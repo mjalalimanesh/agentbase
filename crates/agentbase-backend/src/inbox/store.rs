@@ -346,11 +346,7 @@ pub fn overview(home: &Path, project: &Project, now: u64) -> Result<Digest, Stor
         });
     };
     let report = store.inbox(now, None)?;
-    let recent = report
-        .groups
-        .iter()
-        .filter(|g| g.review.active())
-        .take(20)
+    let recent = collect::preview(&report.groups)
         .map(|g| Brief {
             kind: g.examples.last().map(|e| e.event.kind),
             tool: g.tool,
@@ -368,7 +364,7 @@ pub fn overview(home: &Path, project: &Project, now: u64) -> Result<Digest, Stor
         .groups
         .iter()
         .filter(|g| g.notify)
-        .take(32)
+        .take(NOTICES)
         .map(|g| g.revision.clone())
         .collect();
     Ok(Digest {
@@ -394,7 +390,7 @@ pub fn notices(home: &Path, project: &Project, now: u64) -> Result<Vec<RevisionI
         .groups
         .into_iter()
         .filter(|g| g.notify)
-        .take(32)
+        .take(NOTICES)
         .map(|g| g.revision)
         .collect())
 }

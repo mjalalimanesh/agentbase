@@ -354,3 +354,75 @@ fn notification_thresholds_quiet_hours_off_by_default_and_safe_on_reconnect() {
         );
     }
 }
+
+#[test]
+fn category_links_and_eligible_notifications_survive_the_global_display_limit() {
+    let dir = tempdir().unwrap();
+    let home = dir.path();
+    let p = project(home, "busy");
+    let mut store = Store::open(home, &p.workspace).unwrap();
+    let permission = store.set_activity_consent(true).unwrap();
+    let mut events = vec![];
+    // 400 synthetic high-severity groups followed in rank by 30 failures,
+    // one blocked task and one completed milestone.
+    for i in 0..432 {
+        let mut records = stream(&p, &format!("id-{i}"), 1, 10 + i);
+        let event = records.last_mut().unwrap();
+        if i >= 400 {
+            event.context = None;
+            event.outcome = match i {
+                430 => Outcome::Denied,
+                431 => {
+                    event.kind = Kind::Ended;
+                    event.tool = None;
+                    event.invocation_id = None;
+                    Outcome::Succeeded
+                }
+                _ => Outcome::Failed,
+            };
+        }
+        events.extend(records);
+    }
+    store.append_events(permission, &events, 500).unwrap();
+    let report = store.inbox(500, None).unwrap();
+    let report = store
+        .update_inbox(
+            501,
+            None,
+            Change::Preferences {
+                stamp: report.preference_stamp,
+                preferences: Preferences {
+                    enabled: true,
+                    minimum: Severity::Low,
+                    milestones: true,
+                    ..Preferences::default()
+                },
+            },
+        )
+        .unwrap();
+    assert_eq!(report.summary.total, 432);
+    assert_eq!(report.summary.high, 400);
+    assert_eq!(report.summary.notifications, 32);
+    assert_eq!(report.groups.len(), inbox::MAX_GROUPS);
+    assert_eq!(report.summary.omitted, 48);
+    let digest = inbox::overview(home, &p, 502).unwrap();
+    assert_eq!(digest.recent.len(), 42);
+    assert_eq!(digest.notifications.len(), 32);
+    assert_eq!(inbox::notices(home, &p, 503).unwrap(), digest.notifications);
+    for (rule, count) in [
+        (Rule::PrivilegeRequest, 20),
+        (Rule::Failure, 20),
+        (Rule::Denied, 1),
+        (Rule::Completed, 1),
+    ] {
+        let chosen = digest
+            .recent
+            .iter()
+            .filter(|g| g.rule == rule)
+            .collect::<Vec<_>>();
+        assert_eq!(chosen.len(), count);
+        for brief in chosen {
+            assert!(report.groups.iter().any(|g| g.id == brief.id));
+        }
+    }
+}

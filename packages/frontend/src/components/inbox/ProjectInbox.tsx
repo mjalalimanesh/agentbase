@@ -29,7 +29,7 @@ function Coverage({ report }: { report: Report }) {
       {report.historyCoverage.partial > 0 && <p>Partial snapshot comparisons · {report.historyCoverage.partial}</p>}
       {report.historyCoverage.unavailable > 0 && <p>Snapshot pairs unavailable · {report.historyCoverage.unavailable}</p>}
       {report.gaps > 0 && <p>Sessions with missing or uncertain evidence · {report.gaps}</p>}
-      {report.summary.omitted > 0 && <p>{report.summary.omitted} more groups beyond the display limit. Open high-severity groups are listed first.</p>}
+      {report.summary.omitted > 0 && <p>{report.summary.omitted} groups beyond the display limit. The list prioritizes active high-severity groups and keeps previews from each category.</p>}
     </div>}
   </div>;
 }
@@ -97,6 +97,7 @@ function Review({ report, busy, submit }: { report: Report; busy: boolean; submi
         act={decision => submit({ action: "review", id: group.id, stamp: group.stamp, decision })} />)}
       {!rows.length && <div className="p-5 text-sm text-ink-muted">
         {focus ? "This finding is no longer available. Check the project inbox for current evidence." :
+          summary.omitted ? "No displayed groups match these filters. Other evidence may be outside the display limit." :
           summary.total > 0 ? "No groups match these filters." : "No findings in the available evidence. Activity outside connected streams is unknown."}
       </div>}
     </Card>

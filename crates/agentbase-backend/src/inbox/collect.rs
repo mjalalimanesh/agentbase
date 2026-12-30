@@ -191,6 +191,44 @@ pub(super) fn summarize(groups: &mut Vec<Group>, preferences: &Preferences, now:
             g.rule,
         )
     });
-    groups.truncate(MAX_GROUPS);
+    if groups.len() > MAX_GROUPS {
+        // Preserve the destination of every cross-project link even when the
+        // project scan adds hundreds of higher-priority current-file findings.
+        let mut keep = preview(groups)
+            .map(|g| g.id.clone())
+            .collect::<BTreeSet<_>>();
+        keep.extend(
+            groups
+                .iter()
+                .filter(|g| g.notify)
+                .take(NOTICES)
+                .map(|g| g.id.clone()),
+        );
+        let mut remaining = MAX_GROUPS.saturating_sub(keep.len());
+        groups.retain(|g| {
+            if keep.contains(&g.id) {
+                return true;
+            }
+            if remaining == 0 {
+                return false;
+            }
+            remaining -= 1;
+            true
+        });
+    }
     summary
+}
+
+/// The full list and each individual filter are independently bounded.
+/// Preserve the global severity and recency order established in summarize.
+pub(super) fn preview(groups: &[Group]) -> impl Iterator<Item = &Group> {
+    let mut totals = BTreeMap::<Category, usize>::new();
+    groups.iter().filter(move |g| {
+        if !g.review.active() || g.rule == Rule::Configuration {
+            return false;
+        }
+        let n = totals.entry(g.category).or_default();
+        *n += 1;
+        *n <= PER_CATEGORY
+    })
 }

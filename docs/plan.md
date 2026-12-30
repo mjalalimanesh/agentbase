@@ -188,7 +188,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 ### 3E · Operational awareness
 
 - [x] **3E.1** Build an inbox for failures, blocked work, security findings and selected milestones. Group related alerts and retain links back to evidence.
-  - [Inbox](inbox.md) groups project and cross-project records by evidence and includes local event, declaration and investigation links. [Chromium](../scripts/test-inbox-browser.mjs) verifies filters, priorities, failures, blocked work, completion and outages.
+  - [Inbox](inbox.md) groups project and cross-project records by evidence and includes local event, declaration and investigation links. [Chromium](../scripts/test-inbox-browser.mjs) verifies filters, priorities, failures, blocked work, completion and outages. [Busy-project controls](../scripts/test-overview-browser.mjs) check that a full page of security findings leaves blocked and failed work reachable.
 - [x] **3E.2** Add project health summaries, thresholds, acknowledgement, quiet periods and notification preferences. Test deduplication after reconnect and privacy of notification previews.
   - [HTTP tests](../scripts/test-inbox.mjs) verify scoped summaries, thresholds, replay, restart and privacy. Storage checks cover quiet hours. The browser checks dismissal across reconnects. Counts appear only while the app is open.
 - [ ] **Exit 3** Run the [pilot exercises](product.md#how-we-will-judge-progress). Verify users can identify active agents, actions, context, failures, potential risks and affected tasks. Report monitoring-only return use separately from setup.

@@ -18,8 +18,10 @@ use std::collections::BTreeSet;
 
 pub const MAX_GROUPS: usize = 384;
 const EXAMPLES: usize = 5;
+const PER_CATEGORY: usize = 20;
+const NOTICES: usize = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Category {
     Security,
