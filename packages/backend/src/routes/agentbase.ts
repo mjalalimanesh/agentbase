@@ -42,6 +42,7 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     return run(req, reply, { type: "updatePin", change });
   });
   app.get(path + "/hooks", async (req: ProjectRequest, reply) => run(req, reply, { type: "hooks" }));
+  app.get(path + "/settings/layers", async (req: ProjectRequest, reply) => run(req, reply, { type: "settingsLayers" }));
   app.get(path + "/settings/codex", async (req: ProjectRequest, reply) => run(req, reply, { type: "codexSettings" }));
   app.get(path + "/settings", async (req: ProjectRequest, reply) => run(req, reply, { type: "settings" }));
   app.post(path + "/settings/preview", async (req: ProjectRequest, reply) => {

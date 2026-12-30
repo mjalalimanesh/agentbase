@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { put } from './lib/fixtures.mjs';
+import { projectBrowser } from './lib/project-browser.mjs';
+
+await projectBrowser(async ({
+  project, home, env, request, id, page, goto, main, btn, show, capture, mobile, width,
+}) => {
+  const path = '/api/agentbase/projects/' + id + '/settings/layers';
+  await request(path, { auth: false, status: 401 });
+  const endpoint = '**/api/agentbase/projects/*/settings/layers';
+  await page.route(endpoint, route => route.fulfill({ status: 503, json: {} }));
+  await goto('settings');
+  await btn('Other agents').click();
+  await show(/Additional settings unavailable/);
+  await page.unroute(endpoint);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(endpoint, async route => { await pending; await route.continue(); });
+  await btn('Retry layers').click();
+  await show(/Checking additional settings/);
+  release();
+  await show('No file value');
+  await page.unroute(endpoint);
+  await put(join(home, '.config/opencode/opencode.json'), { snapshots: false, update: 'notify' });
+  await put(join(project, 'opencode.jsonc'), '// comment\n{"snapshots":true,"update":"disable"}');
+  await put(join(project, '.opencode/opencode.jsonc'), { snapshots: false });
+  await put(join(env.PI_CODING_AGENT_DIR, 'settings.json'), { defaultProjectTrust: 'ask', compaction: { enabled: true } });
+  await put(join(project, '.pi/settings.json'), { defaultProjectTrust: 'always', compaction: { enabled: false } });
+  await put(join(home, '.gemini/settings.json'), { tools: { sandboxNetworkAccess: true } });
+  await put(join(project, '.gemini/settings.json'), { tools: { sandboxNetworkAccess: 'PRIVATE_VALUE' } });
+  await btn('Re-scan').click();
+  await show('.opencode/opencode.jsonc · false · highest file');
+  await show('opencode.jsonc · disable · ignored in this layer');
+  await show('Conflicting values');
+  await capture('layers');
+  await put(join(project, '.opencode/opencode.json'), {});
+  await btn('Re-scan').click();
+  await show('Winning value unknown');
+  await main.getByLabel('Read-only agent').selectOption('pi');
+  await show('$PI_CODING_AGENT_DIR/settings.json · ask · highest file');
+  await show('.pi/settings.json · always · ignored in this layer');
+  await show('.pi/settings.json · false · highest file');
+  await mobile();
+  await capture('layers-mobile');
+  await main.getByLabel('Read-only agent').selectOption('gemini-cli');
+  await show('Winning value unknown');
+  await show('.gemini/settings.json · unsupported');
+  await main.locator('summary').filter({ hasText: 'Settings coverage unknown for 13 agents' }).click();
+  await show(/Roo Code/);
+  assert.ok(!(await main.innerText()).includes('PRIVATE_VALUE'));
+  const report = JSON.stringify(await request(path));
+  assert.ok(![project, home, 'PRIVATE_VALUE'].some(s => report.includes(s)));
+  await width();
+});
+console.log('Settings sources, winning declarations, ignored scope, unsupported syntax and unknown coverage passed.');

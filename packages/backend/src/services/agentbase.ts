@@ -16,7 +16,7 @@ let running = 0;
 
 export type ProjectOperation =
   | { type: "inventory" | "health" | "history" | "capture" | "settings" | "hooks" | "codexSettings" | "backups" }
-  | { type: "activity" | "context" }
+  | { type: "activity" | "context" | "settingsLayers" }
   | { type: "updatePin"; change: unknown }
   | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }
   | { type: "activityConsent"; enabled: boolean }
@@ -50,7 +50,10 @@ async function runWorker(input: string): Promise<unknown> {
         shell: false,
         windowsHide: true,
         cwd: home,
-        env: { HOME: home, USERPROFILE: home, CODEX_HOME: process.env.CODEX_HOME },
+        env: {
+          HOME: home, USERPROFILE: home, CODEX_HOME: process.env.CODEX_HOME,
+          PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR,
+        },
         timeout: 15_000,
         killSignal: "SIGKILL",
       });

@@ -3,7 +3,7 @@ import type { Health } from "@/lib/health";
 import type { ContextReport, PinChange } from "@/lib/context";
 import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
 import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
-import type { CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
+import type { SettingsLayers, CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
 const BASE = "";
 
@@ -72,6 +72,7 @@ export const api = {
     }),
   projectInventory: (project: string) =>
     request<InventoryResult>(projectEndpoint(project, "inventory")),
+  settingsLayers: (project: string) => request<SettingsLayers>(projectEndpoint(project, "settings/layers")),
   codexSettings: (project: string) => request<CodexReport>(projectEndpoint(project, "settings/codex")),
   projectHealth: (project: string) => request<Health>(projectEndpoint(project, "health")),
   projectContext: (project: string) => request<ContextReport>(projectEndpoint(project, "context")),

@@ -14,6 +14,7 @@ pub mod hooks;
 pub mod inventory;
 pub mod investigation;
 mod json_file;
+pub mod layers;
 pub mod local;
 pub mod model;
 pub mod registry;

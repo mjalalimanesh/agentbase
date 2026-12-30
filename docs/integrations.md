@@ -2,7 +2,7 @@
 
 These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Node 22.24.0. Inventory tests use isolated fixtures. For runtime activity, [offline checks](runtime-experiment.md) used installed Codex CLI 0.180.0 and Claude Code 2.1.358 with scripted responses. Pipe means explicitly connected CLI output. Selected events cover lifecycle and selected tool outcomes only. No real provider or private configuration was used. A file alone cannot establish installation, loading or session state. Windows and macOS behavior remains unverified.
 
-[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) covers three Claude Code booleans, permission inspection and [six Codex fields](settings.md#codex-toml). Linux project edits and restore are checked by [test-edits.mjs](../scripts/test-edits.mjs).
+[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) covers three Claude Code booleans, permission inspection and [six Codex fields](settings.md#codex-toml). [Additional read-only settings](settings.md#additional-read-only-integrations) cover selected OpenCode, Gemini CLI and Pi keys. Linux project edits and restore are checked by [test-edits.mjs](../scripts/test-edits.mjs).
 
 [Hooks](hooks.md) covers Claude Code settings and standalone Codex hook files. Only selected Claude Code project handlers have an editor.
 
@@ -16,11 +16,11 @@ Security indicates tested [configuration health checks](health.md) on selected C
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | `.claude/skills` | Skills, rules, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux), Hooks (Linux) | Ask | Pipe | Selected events | Yes |
 | Codex | `.agents/skills` | Skills, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux) | Ask | Pipe | Selected events | Yes |
-| OpenCode | `.agents/skills` | Skills, plugins, MCP | Copy | Ask | — | — | — |
-| Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
+| OpenCode | `.agents/skills` | Skills, plugins, MCP, Settings | Copy | Ask | — | — | — |
+| Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP, Settings | Copy | Ask | — | — | — |
 | DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules | Copy | — | — | — | — |
 | Cursor | `.agents/skills` | Skills, rules, plugins, MCP | Copy | Ask | — | — | — |
-| Gemini CLI | `.agents/skills` | Skills, rules, memory, plugins, MCP | Copy | Ask | — | — | — |
+| Gemini CLI | `.agents/skills` | Skills, rules, memory, plugins, MCP, Settings | Copy | Ask | — | — | — |
 | GitHub Copilot | `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
 | Windsurf | `.windsurf/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |
 | Cline | `.agents/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |

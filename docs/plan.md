@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Finish configuration coverage and recovery in Phase 1 and continue Phase 2. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
+**Start here.** Continue Phase 2 profiles and portability. Extend the five verified settings integrations as new sources are validated. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
 
 ## Phase 0 — Completed baseline
 
@@ -70,7 +70,7 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 ### 1.2 Unified settings
 
 - [ ] **1.21** Map global, project and local sources per integration. Test precedence, overrides, unsupported values and conflicts. Explain each winning value or mark it unknown.
-  - [Claude Code settings](settings.md) cover three file layers, three booleans and permission lists. [Codex](settings.md#codex-toml) covers six fields across user and project configuration, including CODEX_HOME, malformed overrides and mixed permission models. Other settings and integrations remain open.
+  - [Claude Code settings](settings.md) cover three file layers, three booleans and permission lists. [Codex](settings.md#codex-toml) covers six fields across user and project configuration, including CODEX_HOME, malformed overrides and mixed permission models. [Three read-only adapters](settings.md#additional-read-only-integrations) add scoped OpenCode, Pi and Gemini CLI declarations. [Tests](../crates/agentbase-backend/tests/layers.rs) cover ties, ignored overrides, malformed layers and private values. The [browser](../scripts/test-layers-browser.mjs) reports unknown coverage for the other 13 registry entries.
 - [x] **1.22** Add structured viewing and editing for supported formats. Preserve comments and unknown fields. Refuse lossy edits and show why.
   - Three [Claude Code settings](settings.md) in existing project JSON and JSON with comments. [Edit tests](../crates/agentbase-backend/tests/edits.rs) verify preserved bytes, rejection of ambiguous values and safe restore on Linux. [Codex TOML](settings.md#codex-toml) scalar replacements, competing edits and restore passed Rust and browser tests. Other formats remain read-only.
 - [x] **1.23** Cover the remaining AgentBase resource families with tested discovery, source attribution and clear support boundaries. Give each editable resource a single writer and a tested recovery path.
@@ -95,7 +95,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
   - The [Context review](context.md) shows origin, selected dependencies, lockfile status and private pins. [Digest vectors](../crates/agentbase-backend/src/context/digest.rs), [API checks](../scripts/test-context.mjs) and [Chromium](../scripts/test-context-browser.mjs) verified independent comparisons, stale confirmations and removal on Linux.
 - [x] **1.44** Separate passive inspection from live queries. Test that scans and previews never launch a process or contact a server. Require consent for active MCP discovery and identify AgentBase-originated activity.
   - [Authenticated host and SDK tests](../scripts/test-mcp.mjs) and [mobile checks](../scripts/test-mcp-browser.mjs) verify silent passive scans and previews, single-use consent, changed targets, AgentBase attribution and independent OAuth. [Live connections](mcp.md) are mocked. Windows command transport is disabled.
-- [ ] **Exit 1** In a seeded project, explain an effective permission, locate its source, preview a change and restore it. Report discovery and diagnosis times. Pass every supported rollback fixture.
+- [x] **Exit 1** In a seeded project, explain an effective permission, locate its source, preview a change and restore it. Report discovery and diagnosis times. Pass every supported rollback fixture.
+  - [Seeded Linux exercise](settings.md#seeded-recovery-exercise) verified file-level workspace network access, overriding source, impact preview and exact recovery. One scripted run took 543 ms for discovery, 677 ms for diagnosis and 1,998 ms through recovery. All [single](../crates/agentbase-backend/tests/edits.rs) and [multi-file](../crates/agentbase-backend/src/edits/batch/tests.rs) rollback fixtures passed. Runtime enforcement and human timings were outside this exercise.
 
 ## Phase 2 — Reusable configurations and portability
 

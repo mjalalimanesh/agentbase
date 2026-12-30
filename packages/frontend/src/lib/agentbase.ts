@@ -197,3 +197,28 @@ export interface CodexReport {
     editable: boolean;
   }[];
 }
+
+export interface SettingsLayers {
+  observedAt: number;
+  unsupported: string[];
+  integrations: {
+    runtime: "opencode" | "pi" | "gemini-cli";
+    sources: {
+      path: string;
+      layer: Layer;
+      priority: number;
+      status: SettingsReport["sources"][number]["status"];
+      revision: string | null;
+      values: Record<string, string>;
+      extendedSyntax: boolean;
+    }[];
+    resolutions: {
+      key: string;
+      userOnly: boolean;
+      winner: string | null;
+      value: string | null;
+      conflict: boolean;
+      incomplete: boolean;
+    }[];
+  }[];
+}

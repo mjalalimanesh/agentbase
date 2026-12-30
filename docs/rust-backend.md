@@ -33,7 +33,7 @@ See [activity setup](activity.md) for the explicit stdin reader. The published n
 
 ## Transport and trust
 
-Fastify remains the sole HTTP and WebSocket listener. The [bridge](../packages/backend/src/services/agentbase.ts) starts a short-lived process with HOME, USERPROFILE and an optional CODEX_HOME and sends one versioned JSON request on stdin. It accepts a bounded response on stdout, discards stderr and sets a 15-second timeout. Four workers may run concurrently. Requests are capped at 1 MiB and responses at 16 MiB. The reader has no listening port or token bootstrap. Subprocess startup is a cost per operation. A local CLI [restart test](../scripts/test-agentbase.mjs) and [parity run](../scripts/test-inventory.mjs) exercise the same protocol.
+Fastify remains the sole HTTP and WebSocket listener. The [bridge](../packages/backend/src/services/agentbase.ts) starts a short-lived process with HOME, USERPROFILE and optional CODEX_HOME and PI_CODING_AGENT_DIR overrides and sends one versioned JSON request on stdin. It accepts a bounded response on stdout, discards stderr and sets a 15-second timeout. Four workers may run concurrently. Requests are capped at 1 MiB and responses at 16 MiB. The reader has no listening port or token bootstrap. Subprocess startup is a cost per operation. A local CLI [restart test](../scripts/test-agentbase.mjs) and [parity run](../scripts/test-inventory.mjs) exercise the same protocol.
 
 All [AgentBase endpoints](../packages/backend/src/routes/agentbase.ts) require x-skillhub-token. The existing token bootstrap remains a limitation. GET /api/agentbase/activity returns cross-project summaries for configured, trusted directories. Other endpoints live under `/api/agentbase/projects/:id`. New operations require a loopback bind and peer. Browser origins must match the host or the documented local Vite origins. A reverse proxy that makes remote requests appear local is outside this trust boundary. Responses use no-store. No query parameters carry credentials.
 
@@ -46,6 +46,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | GET /context | Read [instructions, memory metadata and bundle evidence](context.md), including existing private pins. |
 | POST /context/pins | Confirm one reviewed digest change or removal with the resource ID and previous pin. |
 | GET /hooks | Read selected [hook declarations](hooks.md) and check project script targets. |
+| GET /settings/layers | Inspect [OpenCode, Gemini CLI and Pi settings](settings.md#additional-read-only-integrations) and report other unsupported integrations. |
 | GET /settings/codex | Read user and root project [Codex settings](settings.md#codex-toml). |
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | POST /settings/preview | Preview a typed project edit or restore. Never send a path. |

@@ -53,6 +53,7 @@ enum Operation {
         change: context::pins::Change,
     },
     CodexSettings {},
+    SettingsLayers {},
     #[cfg(target_os = "linux")]
     PreviewEdit {
         edit: Edit,
@@ -180,6 +181,14 @@ fn handle(request: Request) -> Result<Value, Error> {
                 .transpose()?
                 .unwrap_or_default();
             return Ok(json!(context::inspect(&root, &home, pins)?));
+        }
+        Operation::SettingsLayers {} => {
+            let pi = std::env::var_os("PI_CODING_AGENT_DIR").map(PathBuf::from);
+            return Ok(json!(agentbase_backend::layers::inspect(
+                &root,
+                &home,
+                pi.as_deref()
+            )?));
         }
         Operation::CodexSettings {} => {
             return Ok(json!(agentbase_backend::codex::inspect(&root, &home)?));
