@@ -2,7 +2,7 @@
 
 These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Node 22.24.0. Inventory tests use isolated fixtures. For runtime activity, [offline checks](runtime-experiment.md) used installed Codex CLI 0.180.0 and Claude Code 2.1.358 with scripted responses. Pipe means explicitly connected CLI output. [Claude Code hooks](activity.md#claude-code-hook-input) require additional consent and manual setup. The offline exercise includes both successful and failed Read tool hooks. Parent, idle, waiting and denial hooks have synthetic coverage only. Selected events cover lifecycle and selected tool outcomes only. No real provider or private configuration was used. A file alone cannot establish installation, loading or session state. Windows and macOS behavior remains unverified.
 
-[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) covers three Claude Code booleans, permission inspection and [six Codex fields](settings.md#codex-toml). [Additional read-only settings](settings.md#additional-read-only-integrations) cover selected OpenCode, Gemini CLI and Pi keys. Linux project edits and restore are checked by [test-edits.mjs](../scripts/test-edits.mjs).
+[Inventory checks](../scripts/test-inventory.mjs) exercise each row in [isolated homes and projects](../scripts/lib/fixtures.mjs). The project roots apply under a discovered project. Read lists resource families found on disk. Copy means a global copy into the primary skill directory was verified. The other write operations below have narrower coverage. [Settings](settings.md) covers three Claude Code booleans, permission inspection and [six Codex fields](settings.md#codex-toml). [Additional read-only settings](settings.md#additional-read-only-integrations) cover selected keys for eleven agents. **Settings sources** means [counts or revisions only](settings.md#source-evidence-without-a-winner) for the other five. The matrix reflects synthetic Linux files, without live precedence checks. Linux project edits and restore are checked by [test-edits.mjs](../scripts/test-edits.mjs).
 
 [Hooks](hooks.md) covers Claude Code settings and standalone Codex hook files. Only selected Claude Code project handlers have an editor.
 
@@ -18,20 +18,20 @@ Security indicates [configuration checks](health.md) on selected files and [expe
 | Codex | `.agents/skills` | Skills, memory, plugins, MCP, Settings, Hooks | Copy, Settings (Linux) | Ask | Pipe | Selected events | Yes |
 | OpenCode | `.agents/skills` | Skills, plugins, MCP, Settings | Copy | Ask | — | — | — |
 | Pi | `.pi/skills`, `.agents/skills` | Skills, rules, MCP, Settings | Copy | Ask | — | — | — |
-| DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules | Copy | — | — | — | — |
-| Cursor | `.agents/skills` | Skills, rules, plugins, MCP | Copy | Ask | — | — | — |
+| DeepSeek Harness | `.dsh/skills`, `.agents/skills` | Skills, rules, Settings sources | Copy | — | — | — | — |
+| Cursor | `.agents/skills` | Skills, rules, plugins, MCP, Settings sources | Copy | Ask | — | — | — |
 | Gemini CLI | `.agents/skills` | Skills, rules, memory, plugins, MCP, Settings | Copy | Ask | — | — | — |
-| GitHub Copilot | `.agents/skills` | Skills, rules, MCP | Copy | Ask | — | — | — |
-| Windsurf | `.windsurf/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |
-| Cline | `.agents/skills` | Skills, rules, memory, MCP | Copy | Ask | — | — | — |
-| Amp | `.agents/skills` | Skills | Copy | — | — | — | — |
-| Continue | `.continue/skills` | Skills, MCP | Copy | Ask | — | — | — |
-| Roo Code | `.roo/skills` | Skills | Copy | — | — | — | — |
-| Goose | `.goose/skills` | Skills | Copy | — | — | — | — |
-| Antigravity | `.agents/skills` | Skills | Copy | — | — | — | — |
-| Hermes Agent | `.hermes/skills` | Skills | Copy | — | — | — | — |
-| Zed | `.agents/skills` | Skills, MCP | Copy | Ask | — | — | — |
-| Warp | `.agents/skills` | Skills | Copy | — | — | — | — |
+| GitHub Copilot | `.agents/skills` | Skills, rules, MCP, Settings | Copy | Ask | — | — | — |
+| Windsurf | `.windsurf/skills` | Skills, rules, memory, MCP, Settings sources | Copy | Ask | — | — | — |
+| Cline | `.agents/skills` | Skills, rules, memory, MCP, Settings sources | Copy | Ask | — | — | — |
+| Amp | `.agents/skills` | Skills, Settings | Copy | — | — | — | — |
+| Continue | `.continue/skills` | Skills, MCP, Settings | Copy | Ask | — | — | — |
+| Roo Code | `.roo/skills` | Skills, Settings sources | Copy | — | — | — | — |
+| Goose | `.goose/skills` | Skills, Settings | Copy | — | — | — | — |
+| Antigravity | `.agents/skills` | Skills, Settings | Copy | — | — | — | — |
+| Hermes Agent | `.hermes/skills` | Skills, Settings | Copy | — | — | — | — |
+| Zed | `.agents/skills` | Skills, MCP, Settings | Copy | Ask | — | — | — |
+| Warp | `.agents/skills` | Skills, Settings | Copy | — | — | — | — |
 
 <!-- fixture-matrix -->
 

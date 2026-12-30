@@ -69,6 +69,8 @@ pub enum Status {
     Unreadable,
     Invalid,
     Ambiguous,
+    /// File revision only. No settings parser ran.
+    Observed,
     Parsed,
 }
 

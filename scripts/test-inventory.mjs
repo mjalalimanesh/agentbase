@@ -89,7 +89,7 @@ await isolatedHome(async fixture => {
       ids(memories).includes(id) && 'memory',
       ids(plugins).includes(id) && 'plugins',
       ids(mcp).includes(id) && 'MCP',
-      ['codex', 'claude-code', 'pi', 'gemini-cli', 'opencode'].includes(id) && 'Settings',
+      ['deepseek-harness', 'cursor', 'windsurf', 'cline', 'roo'].includes(id) ? 'Settings sources' : 'Settings',
       ['codex', 'claude-code'].includes(id) && 'Hooks',
     ].filter(Boolean),
     write: id === 'claude-code' ? ['Copy', 'Settings (Linux)', 'Hooks (Linux)'] : id === 'codex' ? ['Copy', 'Settings (Linux)'] : ['Copy'], liveMcp: ids(mcp).includes(id),

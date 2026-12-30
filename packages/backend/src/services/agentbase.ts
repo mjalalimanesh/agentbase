@@ -61,6 +61,9 @@ async function runWorker(input: string): Promise<unknown> {
         env: {
           HOME: home, USERPROFILE: home, CODEX_HOME: process.env.CODEX_HOME,
           PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR,
+          DSH_HOME: process.env.DSH_HOME, COPILOT_HOME: process.env.COPILOT_HOME,
+          HERMES_HOME: process.env.HERMES_HOME, CLINE_DIR: process.env.CLINE_DIR,
+          CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
         },
         timeout: 15_000,
         killSignal: "SIGKILL",

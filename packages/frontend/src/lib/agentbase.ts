@@ -200,21 +200,23 @@ export interface CodexReport {
 
 export interface SettingsLayers {
   observedAt: number;
-  unsupported: string[];
   integrations: {
-    runtime: "opencode" | "pi" | "gemini-cli";
+    runtime: "opencode" | "pi" | "gemini-cli" | "deepseek-harness" | "cursor" | "github-copilot" |
+      "windsurf" | "cline" | "amp" | "continue" | "roo" | "goose" | "antigravity" | "hermes-agent" | "zed" | "warp";
+    format: "json" | "jsonc" | "toml" | "yaml" | "opaque";
     sources: {
       path: string;
       layer: Layer;
       priority: number;
-      status: SettingsReport["sources"][number]["status"];
+      status: SettingsReport["sources"][number]["status"] | "observed";
       revision: string | null;
+      counts: Record<string, number | null>;
       values: Record<string, string>;
       extendedSyntax: boolean;
     }[];
     resolutions: {
       key: string;
-      userOnly: boolean;
+      scope: "layered" | "user" | "unverifiedProject";
       winner: string | null;
       value: string | null;
       conflict: boolean;

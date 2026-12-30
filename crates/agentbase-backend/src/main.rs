@@ -263,12 +263,17 @@ fn handle(request: Request) -> Result<Value, Error> {
             return Ok(json!(context::inspect(&root, &home, pins)?));
         }
         Operation::SettingsLayers {} => {
-            let pi = std::env::var_os("PI_CODING_AGENT_DIR").map(PathBuf::from);
-            return Ok(json!(agentbase_backend::layers::inspect(
-                &root,
-                &home,
-                pi.as_deref()
-            )?));
+            use agentbase_backend::layers::{Roots, inspect};
+            let dir = |name: &str| std::env::var_os(name).map(PathBuf::from);
+            let roots = Roots {
+                pi: dir("PI_CODING_AGENT_DIR"),
+                dsh: dir("DSH_HOME"),
+                copilot: dir("COPILOT_HOME"),
+                hermes: dir("HERMES_HOME"),
+                cline: dir("CLINE_DIR"),
+                cline_data: dir("CLINE_DATA_DIR"),
+            };
+            return Ok(json!(inspect(&root, &home, &roots)?));
         }
         Operation::CodexSettings {} => {
             return Ok(json!(agentbase_backend::codex::inspect(&root, &home)?));

@@ -30,6 +30,8 @@ pub enum Runtime {
 pub enum Family {
     Skills,
     Settings,
+    #[serde(rename = "Settings sources")]
+    SettingsSources,
     Hooks,
     #[serde(rename = "rules")]
     Rules,
@@ -101,20 +103,20 @@ pub static REGISTRY: &[Integration] = &[
     integration(Codex, "Codex", &[SHARED], &[Skills, Memory, Plugins, Mcp, Settings, Hooks], true),
     integration(Opencode, "OpenCode", &[SHARED], &[Skills, Plugins, Mcp, Settings], true),
     integration(Pi, "Pi", &[".pi/skills", SHARED], &[Skills, Rules, Mcp, Settings], true),
-    integration(DeepseekHarness, "DeepSeek Harness", &[".dsh/skills", SHARED], &[Skills, Rules], false),
-    integration(Cursor, "Cursor", &[SHARED], &[Skills, Rules, Plugins, Mcp], true),
+    integration(DeepseekHarness, "DeepSeek Harness", &[".dsh/skills", SHARED], &[Skills, Rules, SettingsSources], false),
+    integration(Cursor, "Cursor", &[SHARED], &[Skills, Rules, Plugins, Mcp, SettingsSources], true),
     integration(GeminiCli, "Gemini CLI", &[SHARED], &[Skills, Rules, Memory, Plugins, Mcp, Settings], true),
-    integration(GithubCopilot, "GitHub Copilot", &[SHARED], &[Skills, Rules, Mcp], true),
-    integration(Windsurf, "Windsurf", &[".windsurf/skills"], &[Skills, Rules, Memory, Mcp], true),
-    integration(Cline, "Cline", &[SHARED], &[Skills, Rules, Memory, Mcp], true),
-    integration(Amp, "Amp", &[SHARED], &[Skills], false),
-    integration(Continue, "Continue", &[".continue/skills"], &[Skills, Mcp], true),
-    integration(Roo, "Roo Code", &[".roo/skills"], &[Skills], false),
-    integration(Goose, "Goose", &[".goose/skills"], &[Skills], false),
-    integration(Antigravity, "Antigravity", &[SHARED], &[Skills], false),
-    integration(HermesAgent, "Hermes Agent", &[".hermes/skills"], &[Skills], false),
-    integration(Zed, "Zed", &[SHARED], &[Skills, Mcp], true),
-    integration(Warp, "Warp", &[SHARED], &[Skills], false),
+    integration(GithubCopilot, "GitHub Copilot", &[SHARED], &[Skills, Rules, Mcp, Settings], true),
+    integration(Windsurf, "Windsurf", &[".windsurf/skills"], &[Skills, Rules, Memory, Mcp, SettingsSources], true),
+    integration(Cline, "Cline", &[SHARED], &[Skills, Rules, Memory, Mcp, SettingsSources], true),
+    integration(Amp, "Amp", &[SHARED], &[Skills, Settings], false),
+    integration(Continue, "Continue", &[".continue/skills"], &[Skills, Mcp, Settings], true),
+    integration(Roo, "Roo Code", &[".roo/skills"], &[Skills, SettingsSources], false),
+    integration(Goose, "Goose", &[".goose/skills"], &[Skills, Settings], false),
+    integration(Antigravity, "Antigravity", &[SHARED], &[Skills, Settings], false),
+    integration(HermesAgent, "Hermes Agent", &[".hermes/skills"], &[Skills, Settings], false),
+    integration(Zed, "Zed", &[SHARED], &[Skills, Mcp, Settings], true),
+    integration(Warp, "Warp", &[SHARED], &[Skills, Settings], false),
 ];
 
 impl Runtime {
