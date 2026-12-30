@@ -23,6 +23,10 @@ pub enum StoreError {
     #[error("Workspace mismatch")]
     WrongWorkspace,
     #[error(
+        "Choose distinct linked worktrees with valid checkout evidence and additional context enabled in both projects"
+    )]
+    WorktreeRequired,
+    #[error(
         "Choose a retained failure and a distinct completed baseline without failed tools or conflicting evidence"
     )]
     Ineligible,
@@ -167,6 +171,7 @@ impl Store {
             include_str!("schema/005.sql"),
             include_str!("schema/006.sql"),
             include_str!("schema/007.sql"),
+            include_str!("schema/008.sql"),
         ];
         if !(0..=migrations.len() as i64).contains(&version) {
             return Err(StoreError::Schema);

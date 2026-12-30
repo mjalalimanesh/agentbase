@@ -101,7 +101,7 @@ export function ProjectActivity({ id }: { id: string }) {
   </Card>;
   if (!query.data) return <p role="status">Checking activity…</p>;
   if (params.get("investigate") === "1" && params.has("session")) {
-    return <InvestigationPanel id={id} activity={query.data} subject={params.get("session")!} />;
+    return <InvestigationPanel key={id + params.get("session")} id={id} activity={query.data} subject={params.get("session")!} />;
   }
   return (
     <div className="space-y-5">

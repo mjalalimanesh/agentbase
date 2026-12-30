@@ -133,6 +133,19 @@ enum Operation {
     Investigate {
         selection: agentbase_backend::investigation::Selection,
     },
+    WorktreeBaselines {
+        subject: agentbase_backend::model::SessionId,
+        peer: PathBuf,
+        confirm: bool,
+    },
+    InvestigateWorktree {
+        selection: agentbase_backend::investigation::Selection,
+        peer: PathBuf,
+        confirm: bool,
+    },
+    CaptureWorktree {
+        confirm: bool,
+    },
     ActivityConsent {
         enabled: bool,
         #[serde(default)]
@@ -180,7 +193,12 @@ impl Error {
             Error::Edit(EditError::Conflict | EditError::Diverged | EditError::NoChange) => 409,
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::Unsupported | EditError::Script | EditError::Full) => 422,
-            Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
+            Error::Local(LocalError::Untrusted)
+            | Error::Store(
+                StoreError::WrongWorkspace
+                | StoreError::WorktreeRequired
+                | StoreError::ConsentRequired,
+            ) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Trace(TraceError::Storage) => 503,
             Error::Trace(TraceError::Scope | TraceError::Consent) => 403,
@@ -359,6 +377,24 @@ fn handle(request: Request) -> Result<Value, Error> {
             )?))
         }
         Operation::Investigate { selection } => Ok(json!(store.investigate(&selection, now)?)),
+        Operation::WorktreeBaselines {
+            subject,
+            peer,
+            confirm: true,
+        } => Ok(json!(
+            store.worktree_baselines(&home, &root, &peer, &subject, now)?
+        )),
+        Operation::InvestigateWorktree {
+            selection,
+            peer,
+            confirm: true,
+        } => Ok(json!(
+            store.investigate_worktree(&home, &root, &peer, &selection, now)?
+        )),
+        Operation::CaptureWorktree { confirm: true } => {
+            let (snapshot, inventory) = store.save_worktree(&root, &home)?;
+            Ok(json!({"snapshot":snapshot,"inventory":inventory}))
+        }
         Operation::ActivityConsent {
             enabled,
             connections,

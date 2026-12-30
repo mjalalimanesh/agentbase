@@ -4,7 +4,7 @@ import type * as Inbox from "@/lib/inbox";
 import type * as Profiles from "@/lib/profiles";
 import type { Health } from "@/lib/health";
 import type { ContextReport, PinChange } from "@/lib/context";
-import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
+import type { Activity, ActivityOverview, Investigation, WorktreeBaseline } from "@/lib/activity";
 import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { SettingsLayers, CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
@@ -110,6 +110,14 @@ export const api = {
     request<Investigation>(projectEndpoint(project, "activity/investigate"), {
       method: "POST", body: JSON.stringify({ subject, baseline, focus }),
     }),
+  worktreeBaselines: (project: string, subject: string, peer: string) =>
+    request<WorktreeBaseline[]>(projectEndpoint(project, "activity/worktrees"), {
+      method: "POST", body: JSON.stringify({ subject, peer, confirm: true }),
+    }),
+  investigateWorktree: (project: string, subject: string, peer: string, baseline: string, focus?: string) =>
+    request<Investigation>(projectEndpoint(project, "activity/worktrees"), {
+      method: "POST", body: JSON.stringify({ subject, peer, baseline, focus, confirm: true }),
+    }),
   activityConsent: (project: string, enabled: boolean, connections = false) =>
     request<Activity["consent"]>(projectEndpoint(project, "activity/consent"), {
       method: "POST", body: JSON.stringify({ enabled, connections, confirm: true }),
@@ -163,6 +171,10 @@ export const api = {
   captureSnapshot: (project: string) =>
     request<{ snapshot: Snapshot; inventory: Inventory }>(projectEndpoint(project, "history"), {
       method: "POST", body: JSON.stringify({ capture: true }),
+    }),
+  captureWorktree: (project: string) =>
+    request<{ snapshot: Snapshot; inventory: Inventory }>(projectEndpoint(project, "history/worktree"), {
+      method: "POST", body: JSON.stringify({ capture: true, confirm: true }),
     }),
   compareSnapshots: (project: string, from: number, to?: number) =>
     request<Comparison>(projectEndpoint(project, "history/compare"), {

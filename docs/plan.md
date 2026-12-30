@@ -177,7 +177,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 ### 3D · Investigation and root-cause analysis
 
 - [x] **3D.1** Compare a failed execution with a selected successful baseline. Show configuration, permission, context, command and outcome differences with source links.
-  - [What changed?](investigation.md) compares a selected failed event with a completed session in the same workspace. [Chromium](../scripts/test-investigation-browser.mjs) verified command category, configuration, skill, policy and result differences and links. Command text and task identity remain unknown.
+  - [What changed?](investigation.md) compares a selected failed event with a completed session in the same workspace or [linked Git checkouts](investigation.md#compare-linked-worktrees-on-linux). [Cross-checkout tests](../scripts/test-worktrees-browser.mjs) verified both grants, scoped links and revocation. [Chromium](../scripts/test-investigation-browser.mjs) verified command category, configuration, skill, policy and result differences and links. Command text and task identity remain unknown.
 - [x] **3D.2** Reconstruct steps leading to failure, including verified dependent sessions. Mark inferred links, missing events and alternative explanations.
   - [Reconstruction tests](../crates/agentbase-backend/tests/investigation.rs) cover missing evidence, invocation links, a synthetic recorded parent, competing outcomes, step-specific snapshots and an unrelated settings change. The two CLI adapters supply no verified delegation.
 - [x] **3D.3** Generate a redacted investigation summary with citations to local evidence, affected tasks and unresolved questions. Verify every factual statement against the fixture.

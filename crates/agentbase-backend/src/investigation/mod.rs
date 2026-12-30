@@ -1,6 +1,7 @@
 //! Compare retained observations. Only explicit session or invocation identities
 //! link records. Temporal proximity is never treated as evidence of causation.
 mod summary;
+mod worktrees;
 use crate::activity::{Activity, Command, Entry, Kind, Outcome, Status, Tool};
 use crate::comparison::{Comparison, compare};
 use crate::model::{ResourceId, SessionId, Workspace};
@@ -8,6 +9,7 @@ use crate::registry::Runtime;
 use crate::storage::{Store, StoreError};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+pub use worktrees::{Candidate, Worktrees};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -46,6 +48,8 @@ pub struct Investigation {
     pub baseline: Option<Run>,
     pub alignment: Option<Match>,
     pub comparison: Option<Comparison>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worktrees: Option<Worktrees>,
     pub summary: String,
 }
 
@@ -306,6 +310,7 @@ impl Store {
             baseline,
             alignment,
             comparison,
+            worktrees: None,
             summary: String::new(),
         };
         report.summary = summary::render(&report);

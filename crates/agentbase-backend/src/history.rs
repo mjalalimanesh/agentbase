@@ -1,5 +1,6 @@
 //! Persistence receives only this projection. Raw bodies, names, diagnostic
 //! paths and free-form metadata never enter SQLite.
+use crate::activity::{Consent, consent};
 use crate::inventory::{Inventory, Reason};
 use crate::model::{ContentId, ResourceId, RevisionId, Workspace};
 use crate::registry::Runtime;
@@ -77,6 +78,7 @@ pub struct Summary {
     pub observed_at: u64,
     pub resources: usize,
     pub incomplete: bool,
+    pub comparable: bool,
 }
 
 impl From<&Inventory> for Snapshot {
@@ -161,6 +163,14 @@ pub(crate) fn prune(tx: &Transaction<'_>, now: u64) -> Result<(), StoreError> {
 
 impl Store {
     pub fn save(&mut self, snapshot: &Snapshot) -> Result<Summary, StoreError> {
+        self.save_observations(snapshot, None)
+    }
+
+    pub(crate) fn save_observations(
+        &mut self,
+        snapshot: &Snapshot,
+        linked: Option<(&Snapshot, &ResourceId, Consent)>,
+    ) -> Result<Summary, StoreError> {
         if snapshot.workspace != self.workspace {
             return Err(StoreError::WrongWorkspace);
         }
@@ -173,6 +183,15 @@ impl Store {
         tx.execute("INSERT INTO snapshots(observed_at, resources, incomplete, payload) VALUES (?1,?2,?3,?4)",
             params![snapshot.observed_at, snapshot.resources.len(), snapshot.incomplete(), serde_json::to_string(snapshot)?])?;
         let id = tx.last_insert_rowid();
+        if let Some((projection, checkout, grant)) = linked {
+            if !grant.enabled || !grant.connections || consent(&tx)? != grant {
+                return Err(StoreError::ConsentRequired);
+            }
+            tx.execute(
+                "INSERT INTO worktree_snapshots(snapshot_id, checkout, payload) VALUES (?1,?2,?3)",
+                params![id, checkout.as_str(), serde_json::to_string(projection)?],
+            )?;
+        }
         prune(&tx, snapshot.observed_at)?;
         tx.commit()?;
         Ok(Summary {
@@ -180,6 +199,7 @@ impl Store {
             observed_at: snapshot.observed_at,
             resources: snapshot.resources.len(),
             incomplete: snapshot.incomplete(),
+            comparable: linked.is_some(),
         })
     }
 
@@ -190,7 +210,8 @@ impl Store {
         prune(&tx, now)?;
         let rows = tx
             .prepare(
-                "SELECT id, observed_at, resources, incomplete FROM snapshots ORDER BY id DESC",
+                "SELECT id, observed_at, resources, incomplete, w.snapshot_id IS NOT NULL
+                FROM snapshots LEFT JOIN worktree_snapshots w ON w.snapshot_id=snapshots.id ORDER BY id DESC",
             )?
             .query_map([], |row| {
                 Ok(Summary {
@@ -198,6 +219,7 @@ impl Store {
                     observed_at: row.get(1)?,
                     resources: row.get(2)?,
                     incomplete: row.get(3)?,
+                    comparable: row.get(4)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;

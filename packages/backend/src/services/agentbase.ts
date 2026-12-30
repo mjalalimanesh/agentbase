@@ -25,6 +25,9 @@ export type ProjectOperation =
   | { type: "updateInbox"; change: unknown }
   | { type: "updatePin"; change: unknown }
   | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }
+  | { type: "captureWorktree"; confirm: true }
+  | { type: "worktreeBaselines"; subject: string; peer: string; confirm: true }
+  | { type: "investigateWorktree"; peer: string; selection: { subject: string; baseline: string; focus?: string }; confirm: true }
   | { type: "activityConsent"; enabled: boolean; connections: boolean }
   | { type: "purgeActivity"; through: number }
   | { type: "previewEdit"; edit: unknown }
@@ -108,6 +111,16 @@ export async function projectOperation(id: string, operation: ProjectOperation) 
   const parent = dirname(project);
   if (!(await getTrustedDirs()).includes(parent)) {
     throw new AgentBaseError(403, "Project directory is not trusted");
+  }
+  if (operation.type === "worktreeBaselines" || operation.type === "investigateWorktree") {
+    // Only a discovered, unambiguous sibling in the same trusted directory.
+    // The worker verifies the checkout links, history and each grant separately.
+    const { peer } = operation;
+    const others = [...new Set(projects.filter(p => p.id === peer).map(p => p.path))];
+    if (others.length !== 1 || dirname(others[0]) !== parent || others[0] === project) {
+      throw new AgentBaseError(403, "Choose another project under the same trusted directory");
+    }
+    operation = { ...operation, peer: others[0] };
   }
   return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }));
 }

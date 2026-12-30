@@ -32,6 +32,7 @@ export interface SessionState {
   hasStart: boolean;
   origin: null | {
     worktreeId: string | null;
+    checkoutId?: string;
     branch: string | null;
     process: null | { id: string; environment: string };
   };
@@ -106,7 +107,9 @@ export interface Run {
   children: string[];
   unresolvedParent: boolean;
 }
+export type WorktreeBaseline = { id: string; runtime: Runtime; lastAt: number; gaps: number };
 export interface Investigation {
+  worktrees?: { subject: string; baseline: string; baselineProject: string };
   version: 1;
   observedAt: number;
   subject: Run;

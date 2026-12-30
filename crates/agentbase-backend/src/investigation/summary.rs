@@ -139,6 +139,10 @@ pub(super) fn render(report: &Investigation) -> String {
         &report.workspace.project_id.as_str()[..16],
         report.observed_at
     );
+    if let Some(pair) = &report.worktrees {
+        writeln!(output,"Linked Git checkouts · selected {} · baseline {} in project {}. Snapshot numbers are local to each project.",
+            &pair.subject.as_str()[..16],&pair.baseline.as_str()[..16],&pair.baseline_project.as_str()[..16]).unwrap();
+    }
     cite_run(&mut output, "Selected run", &report.subject);
     let explanation = match report.lead {
         Lead::Denied => "The runtime reported a denial. The responsible policy is unknown.",
@@ -172,11 +176,17 @@ pub(super) fn render(report: &Investigation) -> String {
         )
         .unwrap();
         if let Some(diff) = &report.comparison {
-            let pair = format!(
-                "[snapshots #{} and #{}]",
-                baseline.focus().snapshot_id.unwrap(),
-                report.subject.focus().snapshot_id.unwrap()
-            );
+            let first = baseline.focus().snapshot_id.unwrap();
+            let last = report.subject.focus().snapshot_id.unwrap();
+            let pair = if let Some(link) = &report.worktrees {
+                format!(
+                    "[baseline {} #{first} and selected {} #{last}]",
+                    &link.baseline.as_str()[..12],
+                    &link.subject.as_str()[..12]
+                )
+            } else {
+                format!("[snapshots #{first} and #{last}]")
+            };
             writeln!(output, "\nSnapshot comparison {pair}").unwrap();
             writeln!(output, "Skill changes · {} {pair}", diff.changes.len()).unwrap();
             let count = |n: Option<usize>| {
@@ -238,6 +248,8 @@ pub(super) fn render(report: &Investigation) -> String {
             if diff.incomplete {
                 writeln!(output, "Some sources were incomplete {pair}.").unwrap();
             }
+        } else if report.worktrees.is_some() {
+            output.push_str("\nConfiguration comparison unavailable. Both events need retained worktree snapshots saved in their original checkouts.\n");
         } else {
             output.push_str("\nConfiguration comparison unavailable. Both selected events need saved snapshots.\n");
         }

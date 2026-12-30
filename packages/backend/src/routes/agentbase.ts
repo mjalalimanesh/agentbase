@@ -138,6 +138,19 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     }
     return run(req, reply, { type: "investigate", selection: { subject, baseline, focus } });
   });
+  app.post(path + "/activity/worktrees", async (req: ProjectRequest, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const { peer, subject, baseline, focus, confirm } = body;
+    const valid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    if (Object.keys(body).some(k => !["peer", "subject", "baseline", "focus", "confirm"].includes(k)) ||
+        confirm !== true || typeof peer !== "string" || !/^[0-9a-z]{1,7}$/.test(peer) || !valid(subject) ||
+        (focus !== undefined && (!valid(focus) || !baseline))) {
+      return reply.code(400).send({ error: "Confirm the selected worktree and retained failure" });
+    }
+    if (baseline === undefined) return run(req, reply, { type: "worktreeBaselines", subject, peer, confirm });
+    if (!valid(baseline)) return reply.code(400).send({ error: "Choose an eligible worktree baseline" });
+    return run(req, reply, { type: "investigateWorktree", selection: { subject, baseline, focus }, peer, confirm });
+  });
   app.post(path + "/activity/consent", async (req: ProjectRequest, reply) => {
     const { enabled, connections = false, confirm } = (req.body ?? {}) as Record<string, unknown>;
     if (typeof enabled !== "boolean" || typeof connections !== "boolean" || (connections && !enabled) || confirm !== true) {
@@ -158,6 +171,13 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "Confirm snapshot capture" });
     }
     return run(req, reply, { type: "capture" });
+  });
+  app.post(path + "/history/worktree", async (req: ProjectRequest, reply) => {
+    const { capture, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (capture !== true || confirm !== true) {
+      return reply.code(400).send({ error: "Confirm the additional worktree comparison data" });
+    }
+    return run(req, reply, { type: "captureWorktree", confirm });
   });
   app.post(path + "/history/compare", async (req: ProjectRequest, reply) => {
     const { from, to } = (req.body ?? {}) as { from?: unknown; to?: unknown };

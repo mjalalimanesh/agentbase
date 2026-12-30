@@ -1,7 +1,7 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, GitCompareArrows, Trash2 } from "lucide-react";
+import { Camera, GitCompareArrows, GitFork, Trash2 } from "lucide-react";
 import { runtimeName, factName, factValue } from "@/lib/health";
 import { layerName } from "@/lib/agentbase";
 import { api } from "@/lib/api";
@@ -95,7 +95,7 @@ function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapsho
         onChange={event => { compare.reset(); onChange(Number(event.target.value)); }}>
         {label === "Compare with" && <option value={0}>Current files</option>}
         {snapshots.map(s => (
-          <option key={s.id} value={s.id}>#{s.id} · {shortTime(s.observedAt)}{s.incomplete ? " · partial" : ""}</option>
+          <option key={s.id} value={s.id}>#{s.id} · {shortTime(s.observedAt)}{s.incomplete ? " · partial" : ""}{s.comparable ? " · worktree" : ""}</option>
         ))}
       </select>
     </label>
@@ -118,10 +118,12 @@ function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapsho
 export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
   const queryClient = useQueryClient();
   const queryKey = ["agentbase", id, "history"];
+  const [worktree, setWorktree] = useState(false);
   const [through, setThrough] = useState<number | null>(null);
   const history = useQuery({ queryKey, queryFn: () => api.projectHistory(id), retry: false });
   const capture = useMutation({
-    mutationFn: () => api.captureSnapshot(id),
+    mutationFn: (linked: boolean) => linked ? api.captureWorktree(id) : api.captureSnapshot(id),
+    onSettled: () => setWorktree(false),
     onSuccess: async ({ inventory }) => {
       queryClient.setQueryData(["agentbase", id, "inventory"], { enabled: true, inventory, historySupported: true });
       await queryClient.invalidateQueries({ queryKey });
@@ -143,21 +145,30 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Project history</h2>
-        <Button variant="secondary" size="sm" disabled={busy || history.isError}
-          onClick={() => { erase.reset(); capture.mutate(); }}>
-          <Camera size={15} />{capture.isPending ? "Saving…" : "Save snapshot"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" disabled={busy || history.isError}
+            onClick={() => { erase.reset(); setWorktree(true); }}>
+            <GitFork size={15} />Save worktree snapshot
+          </Button>
+          <Button variant="secondary" size="sm" disabled={busy || history.isError}
+            onClick={() => { erase.reset(); capture.mutate(false); }}>
+            <Camera size={15} />{capture.isPending ? "Saving…" : "Save snapshot"}
+          </Button>
+        </div>
       </div>
       <p className="max-w-3xl text-sm text-ink-muted">
         Save project skill, settings, instruction, hook and MCP revisions, agent matches, selected permission values and scan gaps locally. File names, commands and credential values stay out of history.
         Only current paths can be shown. Up to 50 snapshots are kept for 30 days, with cleanup when history is used.
+      </p>
+      <p className="max-w-3xl text-xs text-ink-muted">
+        For a comparison across linked Git checkouts on Linux, enable additional context in <Link className="underline" to="?view=activity">Activity</Link> and save a worktree snapshot in each project before the runs.
       </p>
       {history.isLoading && <p role="status" className="text-sm text-ink-muted">Loading history…</p>}
       {failure && <p role="alert" className="text-sm text-danger">
         {failure.message}{" "}
         {history.isError && <button className="underline" onClick={() => history.refetch()}>Retry history</button>}
       </p>}
-      {capture.isSuccess && <p className="text-sm text-success" role="status">Saved snapshot #{capture.data.snapshot.id}.</p>}
+      {capture.isSuccess && <p className="text-sm text-success" role="status">Saved snapshot #{capture.data.snapshot.id}.{capture.data.snapshot.comparable && " Worktree comparison enabled for this snapshot."}</p>}
       {erase.isSuccess && <p className="text-sm text-ink-muted" role="status">Deleted {erase.data.deleted} snapshot{erase.data.deleted === 1 ? "" : "s"}.</p>}
       {history.isSuccess && (!snapshots.length
         ? <Card className="text-sm text-ink-muted">No snapshots yet. Save one to compare it with a later scan.</Card>
@@ -171,6 +182,11 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
           </div>
         </>
       )}
+      <ConfirmDialog open={worktree} onOpenChange={v => { if (!capture.isPending) setWorktree(v); }}
+        title="Save a worktree snapshot?"
+        description="Alongside this project's snapshot, save repository-specific fingerprints so you can compare it with another linked checkout under the same trusted directory. Both projects need additional context enabled. Deleting the snapshot or disabling context here removes its comparison data."
+        confirmLabel="Save for comparison" confirmVariant="primary" loading={capture.isPending}
+        onConfirm={() => capture.mutate(true)} />
       <ConfirmDialog open={through !== null} onOpenChange={open => { if (!open && !erase.isPending) setThrough(null); }}
         title="Delete saved project history?" description={`Delete this project’s snapshots through #${through}. This cannot be undone. Project files remain unchanged.`}
         confirmLabel="Delete snapshots" loading={erase.isPending}

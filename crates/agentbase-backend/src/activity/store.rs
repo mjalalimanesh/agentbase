@@ -13,14 +13,14 @@ pub struct Consent {
     pub enabled: bool,
     pub connections: bool,
     #[serde(skip)]
-    generation: i64,
+    pub(crate) generation: i64,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
     #[serde(skip)]
-    generation: i64,
+    pub(crate) generation: i64,
     pub id: i64,
     pub snapshot_id: Option<i64>,
     pub snapshot_at: Option<u64>,
@@ -37,7 +37,7 @@ pub struct Activity {
     pub sessions: Vec<SessionState>,
 }
 
-fn consent(conn: &Connection) -> Result<Consent, StoreError> {
+pub(crate) fn consent(conn: &Connection) -> Result<Consent, StoreError> {
     Ok(conn.query_row(
         "SELECT enabled, generation, connections FROM activity_consent WHERE singleton = 1",
         [],

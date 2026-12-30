@@ -27,7 +27,7 @@ In AgentBase, open the failed session, select the last successful run of the sam
 
 The denial explains why the command stopped. The policy change is a lead. A snapshot taken after launch cannot establish which revision the agent read. Show the event, its source and the timing of the snapshot before suggesting a cause. Let the developer inspect a diff, preview a repair and verify the next run.
 
-The [first investigation preview](investigation.md) compares retained events and project snapshots within one workspace. It distinguishes observed outcomes, inferred matches and unanswered questions. The cross-worktree example above remains a product goal.
+The [investigation preview](investigation.md) compares retained events and saved snapshots within one workspace or across [linked worktrees on Linux](investigation.md#compare-linked-worktrees-on-linux) with explicit consent. It distinguishes observed outcomes, inferred matches and unanswered questions. Choose the baseline yourself. Matching command categories alone cannot establish the same task.
 
 ## Who it serves
 

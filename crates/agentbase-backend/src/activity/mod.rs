@@ -3,7 +3,7 @@
 mod adapter;
 mod context;
 mod hook;
-mod origin;
+pub(crate) mod origin;
 pub use hook::{Hook, project_hook};
 pub use origin::{Origin, observe_origin};
 mod state;
@@ -11,9 +11,9 @@ mod store;
 pub use adapter::{Adapter, AdapterError};
 pub use context::{Command, Context, Indicator};
 pub use state::{SessionState, Status, summarize};
-pub(crate) use store::read;
 pub use store::{Activity, Consent, Entry, MAX_EVENTS, RETENTION_MS};
 pub use store::{Overview, overview};
+pub(crate) use store::{consent, read};
 
 use crate::model::{ResourceId, Session};
 use serde::{Deserialize, Serialize};

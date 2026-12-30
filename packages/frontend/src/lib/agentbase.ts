@@ -40,6 +40,7 @@ export interface Snapshot {
   observedAt: number;
   resources: number;
   incomplete: boolean;
+  comparable: boolean;
 }
 
 export interface Comparison {

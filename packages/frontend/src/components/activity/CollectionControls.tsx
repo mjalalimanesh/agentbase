@@ -63,7 +63,7 @@ export function CollectionControls({ id, data }: { id: string; data: Activity })
             <p>The pipe consumes standard output and discards message text. Replace … with your usual task. Your runtime still uses its own services and permissions. The reader never launches a task.</p>
             {connections && <div className="space-y-2">
               <p className="font-medium text-ink">Additional context enabled</p>
-              <p>Append <code>--checkout</code> to include a branch fingerprint at startup. On Linux use <code>--source-pid PID</code> instead to check a selected writer as well.</p>
+              <p>Append <code>--checkout</code> to include branch and checkout fingerprints at startup. For a cross-worktree comparison, first save a worktree snapshot in History in each project. On Linux use <code>--source-pid PID</code> instead to check a selected writer as well.</p>
               <p>For notifications and subagent links, configure individual Claude Code command hooks using the absolute path of your trusted worker. No hooks are installed automatically.</p>
               <code className="block rounded-lg p-3 bg-base text-xs text-ink [overflow-wrap:anywhere]">/absolute/path/agentbase-backend observe claude-hook --metadata-only</code>
               <p>Choose SessionStart, Notification, UserPromptSubmit, SubagentStart, SubagentStop and SessionEnd. Hook records use a separate timeline in receipt order.</p>
@@ -76,13 +76,13 @@ export function CollectionControls({ id, data }: { id: string; data: Activity })
         title={extra ? (decision.connections ? "Allow additional context?" : "Disable additional context?") : removing ? "Delete saved activity?" : starting ? "Allow metadata collection?" : "Stop collecting activity?"}
         description={extra
           ? (decision.connections
-            ? "Allow manually connected Claude Code hooks and checkout observations. Store local fingerprints of branches and session relationships. The optional Linux process check compares a selected PID, pipe, working directory, start time and environment. No process list, environment variables or raw names are saved. Open readers will need to reconnect."
-            : "All open readers will need to reconnect. New hook records and branch or process checks will be refused. Ordinary stream collection stays on. Existing context stays until deleted or expired.")
+            ? "Allow manually connected Claude Code hooks and checkout observations. Store local fingerprints of branches, checkout directories and session relationships. Allow comparisons with other consenting worktrees you select. Saving comparable configuration requires separate confirmation. The optional Linux process check compares a selected PID, pipe, working directory, start time and environment. No process list, environment variables or raw names are saved. Open readers will need to reconnect."
+            : "All open readers will need to reconnect. New hook records and branch or process checks will be refused. Ordinary stream collection stays on. This removes worktree comparison data. Other saved observations stay until deleted or expired.")
           : removing
           ? "Delete events through receipt #" + decision.through + ". Newer events and saved configuration stay in place. This cannot be undone."
           : starting
             ? "The local reader keeps pseudonymous IDs, event times, tool and command categories, risk indicators, outcomes and available usage for up to seven days. It checks selected tool inputs for signals such as a sensitive path, then discards prompts, command text, paths and outputs. You can stop and delete activity at any time."
-            : "Open readers will lose permission to save events. Previously collected metadata stays until you delete it or retention expires."}
+            : "Open readers will lose permission to save events. Worktree comparison data will be removed. Other saved observations stay until deleted or expired."}
         confirmLabel={extra ? (decision.connections ? "Allow context" : "Disable context") : removing ? "Delete events" : starting ? "Allow metadata" : "Stop readers"}
         confirmVariant={removing ? "danger" : "primary"}
         loading={change.isPending} onConfirm={() => { if (decision) change.mutate(decision); }} />

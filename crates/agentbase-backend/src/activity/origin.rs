@@ -10,6 +10,10 @@ use std::path::{Component, Path, PathBuf};
 pub struct Origin {
     pub worktree_id: Option<WorktreeId>,
     pub branch: Option<ResourceId>,
+    // A project-scoped checkout identity. Never return a common repository
+    // key in an activity feed, including across two consenting checkouts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout_id: Option<ResourceId>,
     pub process: Option<Process>,
 }
 
@@ -92,12 +96,16 @@ pub fn observe_origin(project: &Project, source_pid: Option<u32>) -> Origin {
     let sample = || source_pid.and_then(|pid| process(project, pid));
     let first = sample();
     let head = checkout(project);
+    let identity = binding(project);
     let process = first.filter(|p| Some(p) == sample().as_ref());
     let (worktree_id, branch) = match head.filter(|h| Some(h) == checkout(project).as_ref()) {
         Some((id, branch)) => (Some(id), branch),
         None => (None, None),
     };
     Origin {
+        checkout_id: identity
+            .filter(|first| worktree_id.is_some() && Some(first) == binding(project).as_ref())
+            .map(|b| b.checkout),
         worktree_id,
         branch,
         process,
@@ -187,6 +195,79 @@ fn process_ids(
         environment.as_str()
     ));
     Process { id, environment }
+}
+
+/// A second namespace exclusively for comparing snapshots. It has no store.
+/// The checkout fingerprint is local to one project and pins its directory,
+/// private Git directory and main repository directory at observation time.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Binding {
+    pub repository: Workspace,
+    pub checkout: ResourceId,
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn binding(_: &Project) -> Option<Binding> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn binding(project: &Project) -> Option<Binding> {
+    use crate::local::open_directory;
+    use crate::model::ProjectId;
+    use std::os::unix::fs::MetadataExt;
+    let directory = |path: &Path| -> Option<ResourceId> {
+        let stat = open_directory(path).ok()?.metadata().ok()?;
+        let created = stat
+            .created()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?;
+        Some(ResourceId::derive(&[
+            b"git-directory/v1",
+            path.as_os_str().as_encoded_bytes(),
+            &stat.dev().to_le_bytes(),
+            &stat.ino().to_le_bytes(),
+            &created.as_nanos().to_le_bytes(),
+        ]))
+    };
+    let dir = git_dir(&project.root)?;
+    let common = if dir == project.root.join(".git") {
+        &dir
+    } else {
+        // Support the default absolute gitfile and relative commondir layout
+        // only. Never resolve client-controlled parent components.
+        if single_line(&dir.join("commondir"))? != "../.." {
+            return None;
+        }
+        dir.parent()?.parent()?
+    };
+    if !std::fs::symlink_metadata(common.join("commondir"))
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return None;
+    }
+    // Require a plausible main repository as well as a valid private HEAD.
+    single_line(&common.join("HEAD"))?;
+    open_directory(&common.join("objects")).ok()?;
+    checkout(project)?;
+    let repository = Workspace {
+        project_id: ProjectId::derive(&[
+            b"worktree-comparison/v1",
+            directory(common)?.as_str().as_bytes(),
+        ]),
+        worktree_id: None,
+    };
+    let checkout = project.workspace.resource(&format!(
+        "checkout/v1/{}/{}/{}",
+        repository.project_id.as_str(),
+        directory(&dir)?.as_str(),
+        directory(&project.root)?.as_str()
+    ));
+    Some(Binding {
+        repository,
+        checkout,
+    })
 }
 
 #[cfg(all(test, target_os = "linux"))]

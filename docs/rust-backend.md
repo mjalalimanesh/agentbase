@@ -64,6 +64,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | DELETE /settings/backups | Supply one recovery ID with confirm true to remove that copy. |
 | GET, DELETE /traces/v1 and POST subroutes | [Preview, save, query and delete local workflow evidence](traces.md#local-http-api-v1). |
 | GET /activity | Read private event metadata and session summaries. |
+| POST /history/worktree and /activity/worktrees | [Save comparable observations and investigate verified sibling checkouts](investigation.md#compare-linked-worktrees-on-linux) with additional consent on Linux. |
 | POST /activity/investigate | [Reconstruct events and compare selected runs](investigation.md) within this workspace. |
 | POST /activity/consent | Set enabled, optional connections (defaults to false) and confirm true. Changing either grant invalidates existing readers. |
 | DELETE /activity | Delete through the reviewed receipt ID with confirm true. |
@@ -79,6 +80,7 @@ Missing authentication returns 401. Invalid input returns 400. Untrusted origins
 The [storage tests](../crates/agentbase-backend/tests/history.rs) verified count and age limits, list and point queries, committed and uncommitted transactions across reconnects, workspace isolation, future schema rejection, private file permissions and purge. The CLI suite verifies persistence across independent worker and server processes. SQLite provides local transactions and indexed queries without another service. These checks cover a clean process restart and closing an open transaction. They do not simulate disk failure or power loss.
 
 - Use bundled SQLite under `~/.skillhub/agentbase/<workspace-key>/history.sqlite3`. New state directories are private (0700) and the database uses 0600. On Linux, the owner must control each application directory and the parent .skillhub must not be writable by group or others. If history is unavailable, inspect ownership and permissions before choosing whether to restrict an existing directory. AgentBase leaves existing permissions alone. Writes are disabled on non-Unix platforms.
+- The [worktree schema](../crates/agentbase-backend/src/schema/008.sql) binds an optional extra projection to one snapshot and removes it on a grant change.
 - The [trace schema](../crates/agentbase-backend/src/schema/007.sql) holds projected workflow evidence and a generation for the preview check. Traces have their own retention and deletion controls.
 - The [origin schema](../crates/agentbase-backend/src/schema/006.sql) adds narrow extra consent and session-start metadata deleted with its event. See [activity](activity.md#optional-session-context).
 - The [inbox schema](../crates/agentbase-backend/src/schema/005.sql) adds expiring decisions and notification preferences. The [snapshot schema](../crates/agentbase-backend/src/schema/001.sql) and [activity schema](../crates/agentbase-backend/src/schema/002.sql) use PRAGMA user_version. Apply migrations inside an immediate transaction and reject newer versions. Older builds must never silently recreate or downgrade unsupported stores.
