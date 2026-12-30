@@ -4,7 +4,7 @@ Run via observe.sh. Never log requests, transcripts, stderr, paths or identifier
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 import json
 import os
 import socket
@@ -33,8 +33,10 @@ class Provider(BaseHTTPRequestHandler):
         self.respond(404, "{}")
 
     def do_POST(self):
-        # Deliberately discard all request data.
-        self.rfile.read(int(self.headers.get("content-length", "0")))
+        # Match one synthetic marker only in offline fixtures. Never retain the body.
+        body = self.rfile.read(int(self.headers.get("content-length", "0")))
+        self.child = self.server.nested and b"ab-nested-instruction-448" in body
+        del body
         path = self.path.split("?")[0]
         if path.endswith("/count_tokens"):
             self.respond(200, '{"input_tokens":10}')
@@ -42,8 +44,12 @@ class Provider(BaseHTTPRequestHandler):
         if not path.endswith(("/messages", "/responses")):
             self.respond(404, "{}")
             return
-        self.server.requests += 1
-        if self.server.fail and self.server.requests > 1:
+        with self.server.guard:
+            self.server.requests += 1
+            self.request_number = self.server.requests
+            self.first_child = self.child and not self.server.child_seen
+            self.server.child_seen |= self.child
+        if self.server.fail and self.request_number > 1:
             self.respond(400, json.dumps({
                 "type": "error", "error": {"type": "invalid_request_error", "message": "Fixture failure"},
             }))
@@ -56,12 +62,19 @@ class Provider(BaseHTTPRequestHandler):
         message = {"id": "msg_offline", "type": "message", "role": "assistant",
                    "model": "claude-sonnet-4-6", "content": [], "stop_reason": None,
                    "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 0}}
-        if self.server.requests == 1 and self.server.tool:
-            payload = json.dumps({"file_path": str(self.server.cwd / "item.txt")})
+        nested = self.server.nested
+        first = self.request_number == 1
+        if self.server.tool and (first or self.first_child):
+            tool = "Agent" if nested and first else "Read"
+            params = ({"description": "Fixture", "subagent_type": "fixture",
+                       "prompt": "Read the synthetic item."} if tool == "Agent"
+                      else {"file_path": str(self.server.cwd / "item.txt")})
+            payload = json.dumps(params)
             return [
                 {"type": "message_start", "message": message},
                 {"type": "content_block_start", "index": 0,
-                 "content_block": {"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {}}},
+                 "content_block": {"type": "tool_use", "id": f"toolu_{self.request_number}",
+                                   "name": tool, "input": {}}},
                 {"type": "content_block_delta", "index": 0,
                  "delta": {"type": "input_json_delta", "partial_json": payload}},
                 {"type": "content_block_stop", "index": 0},
@@ -134,10 +147,13 @@ def probe(runtime, fail, name, hooks=False):
     env = {"HOME": str(home), "PATH": "/tools:/usr/bin", "LANG": "C.UTF-8", "CI": "1"}
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         server.fail = fail
+        server.nested = name in {"nested", "nested-missing"}
+        server.guard = Lock()
+        server.child_seen = False
         server.cwd = cwd
         server.tool = runtime == "claude" or fail or name.endswith("repeat")
         (cwd / "fixture.sh").write_text("exit 7" if fail else "exit 0")
-        if not fail:
+        if not fail and name != "nested-missing":
             (cwd / "item.txt").write_text("synthetic item")
         server.requests = 0
         Thread(target=server.serve_forever, daemon=True).start()
@@ -162,12 +178,19 @@ stream_max_retries = 0
         else:
             env.update(ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY="fixture",
                        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-            cmd = ["claude", "--bare", "--no-session-persistence", "--strict-mcp-config", "--tools", "Read", "--allowedTools", "Read",
+            allowed = "Agent,Read" if server.nested else "Read"
+            cmd = ["claude", "--bare", "--no-session-persistence", "--strict-mcp-config",
+                   "--tools", allowed, "--allowedTools", allowed,
                    "--model", "claude-sonnet-4-6", "--output-format", "stream-json", "--verbose",
                    "--system-prompt", "Offline protocol test", "-p", "Synthetic protocol check"]
         if hooks:
             cmd.remove("--bare")
             cmd += ["--settings", install_fixture(env, cwd)]
+            if server.nested:
+                cmd += ["--agents", json.dumps({"fixture": {
+                    "description": "Offline fixture", "prompt": "Only read the synthetic file. ab-nested-instruction-448",
+                    "tools": ["Read"],
+                }})]
         try:
             proc = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   stdin=subprocess.DEVNULL, timeout=18, check=False)
@@ -178,6 +201,13 @@ stream_max_retries = 0
             raise RuntimeError("Unexpected CLI outcome or offline provider not used")
         if hooks:
             activity = worker(env, cwd, {"type": "activity"})
+            # Validate exact parentage before replacing all IDs with a child flag.
+            sessions = [r["event"]["session"] for r in activity["entries"]]
+            roots = {s["id"] for s in sessions if s["parentId"] is None}
+            children = {s["id"] for s in sessions if s["parentId"] is not None}
+            assert len(roots) == 1 and roots.isdisjoint(children)
+            assert len(children) == int(server.nested) and server.child_seen == server.nested
+            assert all(s["parentId"] in roots for s in sessions if s["id"] in children)
             return [{"kind": r["event"]["kind"], "outcome": r["event"]["outcome"],
                      "tool": r["event"]["tool"], "child": r["event"]["session"]["parentId"] is not None}
                     for r in reversed(activity["entries"])]
@@ -250,17 +280,29 @@ git("-c", "user.name=Offline", "-c", "user.email=fixture@example.invalid",
     "commit", "--allow-empty", "-qm", "Fixture")
 if Path("/tools/agentbase-backend").exists():
     result = {}
-    for label in ("ok", "fail"):
+    for label in ("ok", "fail", "nested", "nested-missing"):
         git("worktree", "add", "-q", "-b", label, f"/work/{label}/project")
         result[label] = probe("claude", label == "fail", label, hooks=True)
     for label, entries in result.items():
-        expected = ["started", "turnStarted", "toolStarted", "toolResult"]
+        # Compare within each session. Independent handler processes can interleave.
+        parent = [e for e in entries if not e["child"]]
+        child = [e for e in entries if e["child"]]
+        primary = ["started", "turnStarted", "toolStarted", "toolResult"]
+        parent_kinds = [e["kind"] for e in parent]
+        allowed = [primary + ["ended"]]
         if label == "fail":
-            expected.append("error")
-        expected.append("ended")
-        assert [e["kind"] for e in entries] == expected
-        assert entries[3]["outcome"] == ("failed" if label == "fail" else "succeeded")
-        assert entries[3]["tool"] == "read" and entries[-1]["outcome"] == "unknown"
+            # StopFailure was not always delivered before the CLI exited.
+            allowed.append(primary + ["error", "ended"])
+        if child:
+            allowed.append(primary + ["turnStarted", "ended"])
+            assert [e["kind"] for e in child] == ["started", "toolStarted", "toolResult", "ended"]
+            assert parent[2]["tool"] == parent[3]["tool"] == "agent"
+            assert parent[3]["outcome"] == "succeeded"
+            assert child[-1]["outcome"] == "unknown"
+        assert parent_kinds in allowed and parent[-1]["outcome"] == "unknown", (label, entries)
+        start, end = child[1:3] if child else parent[2:4]
+        assert start["tool"] == end["tool"] == "read"
+        assert end["outcome"] == ("failed" if label in {"fail", "nested-missing"} else "succeeded")
     print(json.dumps(result, indent=2))
     raise SystemExit(0)
 
