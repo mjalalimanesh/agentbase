@@ -45,6 +45,22 @@ For session context, `cargo test --workspace --locked --test origin` uses synthe
 
 The [pilot](pilot.md) runs in a disposable home on Linux. The suites verify scoring and the local browser worksheet. Browser automation supplies no participant data.
 
+## Offline walkthrough
+
+To create a single HTML file with twelve annotated screenshots, enable captures for the production browser checks. Use a fresh folder for the synthetic screenshots. The [generator](../scripts/walkthrough.mjs) embeds the selected images as they are. Never point it at a personal screenshot directory. The [offline check](../scripts/test-walkthrough-browser.mjs) loads every image, tests internal navigation and checks for overflow at desktop and phone widths.
+
+After building both the app and worker and installing Chromium, run the following from the repository root on Linux.
+
+```sh
+export AGENTBASE_SCREENSHOTS="$(mktemp -d target/walkthrough.XXXXXXXX)"
+npm run verify:browser &&
+  node scripts/test-walkthrough-browser.mjs &&
+  node scripts/walkthrough.mjs > target/agentbase-walkthrough.html
+unset AGENTBASE_SCREENSHOTS
+```
+
+Open `target/agentbase-walkthrough.html` in a browser. Print in landscape to save a PDF with one screen per page. The captures and guide are local build artifacts. Each example uses a separate fixture. For interactive investigation, try the [practice pilot](pilot.md).
+
 ## Source CLI checks
 
 - `node packages/backend/dist/index.js` uses HOST and PORT, defaulting to 127.0.0.1 and 3742. It writes a PID under the isolated home and removes it on SIGTERM. Production serves the frontend and SPA fallback on non-API paths. Unknown API paths return 404.

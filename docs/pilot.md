@@ -11,6 +11,8 @@ npm ci
 npm run pilot
 ```
 
+If both builds are already current, `node scripts/pilot.mjs` starts the same exercise directly. To review static examples without starting a server, use the [offline walkthrough](verification.md#offline-walkthrough).
+
 1. Paste the printed `file:///…/worksheet.html` address into a private browser window on this machine. Put the worksheet on the facilitator's screen. Use the app tabs for the participant. For a walkthrough on your own, choose **Practice**.
 2. For a measured exercise, explain what is recorded, who can see it and when the files will be deleted. Get permission before timing anyone. Start a fresh pilot per developer or team. Let participants stop at any time.
 3. Read each prompt verbatim. Open the linked evidence, then click **Start timing** as soon as the evidence is visible. The worksheet has no listener in the app. Allow for the reaction time of the facilitator. For comparisons mark the first step the participant identifies. Click **Stop and score** at the end of the answer. Keep the key hidden until all tasks are done.
