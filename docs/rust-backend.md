@@ -50,6 +50,10 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | POST /settings/preview | Preview a typed project edit or restore. Never send a path. |
 | POST /settings/apply | Supply the identical edit, its preview token and confirm true. Changes to the source or inspected layers require a fresh preview. |
+| GET /changes | List [multi-file recovery records](settings.md#change-sets-on-linux) and current revision status. |
+| POST /changes/preview | Preview supported updates or recovery of a change set. |
+| POST /changes/apply | Submit the reviewed request, token and confirm true. Inspect the outcome and individual file states. |
+| DELETE /changes | Delete a selected protected change set by ID with confirm true. |
 | GET /settings/backups | List recovery metadata without file contents. |
 | DELETE /settings/backups | Supply one recovery ID with confirm true to remove that copy. |
 | GET /activity | Read private event metadata and session summaries. |

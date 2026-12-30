@@ -27,6 +27,8 @@ For production browser workflows, run `npx playwright install chromium` once, th
 
 Each test process creates and removes its own temporary home. CLI checks require an ephemeral loopback port and discard the CLI's startup output. [Fixtures](../scripts/lib/fixtures.mjs) cover every project skill root, shared aliases, missing targets, duplicate names, malformed metadata, overrides and several resource families. The [inventory test](../scripts/test-inventory.mjs) checks expected consumers, source counts and the [coverage matrix](integrations.md). To update the table after a reviewed change, run `node scripts/test-inventory.mjs --rust --write` and inspect the diff. The [harness](../scripts/test-harnesses.mjs) injects a fake skills runner. The [CLI suite](../scripts/test-contracts.mjs) loads [process and fetch mocks](../scripts/lib/mock-external.mjs). No credentials, agent launches or downloads are needed after dependencies are installed.
 
+Linux recovery checks include a [timed permission diagnosis](settings.md#seeded-recovery-exercise), [multi-file interruption cases](settings.md#change-sets-on-linux) and [bundle pin changes](context.md). Browser times are scripted and machine-specific.
+
 [MCP consent tests](mcp.md#check-the-boundary) run in the API and browser suites with a mocked SDK and synthetic credentials.
 
 ## Legacy contract held by the CLI suite

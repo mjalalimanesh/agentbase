@@ -14,7 +14,7 @@ use agentbase_backend::{
 };
 #[cfg(target_os = "linux")]
 use agentbase_backend::{
-    edits::{self, Edit, EditError},
+    edits::{self, Edit, EditError, batch},
     model::RevisionId,
 };
 use serde::Deserialize;
@@ -61,6 +61,21 @@ enum Operation {
     ApplyEdit {
         edit: Edit,
         token: RevisionId,
+    },
+    #[cfg(target_os = "linux")]
+    ChangeSets {},
+    #[cfg(target_os = "linux")]
+    PreviewChanges {
+        request: batch::Request,
+    },
+    #[cfg(target_os = "linux")]
+    ApplyChanges {
+        request: batch::Request,
+        token: RevisionId,
+    },
+    #[cfg(target_os = "linux")]
+    DeleteChanges {
+        id: String,
     },
     #[cfg(target_os = "linux")]
     Backups {},
@@ -110,7 +125,7 @@ impl Error {
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::Conflict | EditError::Diverged | EditError::NoChange) => 409,
             #[cfg(target_os = "linux")]
-            Error::Edit(EditError::Unsupported | EditError::Script) => 422,
+            Error::Edit(EditError::Unsupported | EditError::Script | EditError::Full) => 422,
             Error::Local(LocalError::Untrusted) | Error::Store(StoreError::WrongWorkspace) => 403,
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
@@ -179,6 +194,21 @@ fn handle(request: Request) -> Result<Value, Error> {
         #[cfg(target_os = "linux")]
         Operation::ApplyEdit { edit, token } => {
             return Ok(json!(edits::apply(&home, &root, &edit, &token)?));
+        }
+        #[cfg(target_os = "linux")]
+        Operation::ChangeSets {} => return Ok(json!(batch::list(&home, &root)?)),
+        #[cfg(target_os = "linux")]
+        Operation::PreviewChanges { request } => {
+            return Ok(json!(batch::preview(&home, &root, &request)?));
+        }
+        #[cfg(target_os = "linux")]
+        Operation::ApplyChanges { request, token } => {
+            return Ok(json!(batch::apply(&home, &root, &request, &token)?));
+        }
+        #[cfg(target_os = "linux")]
+        Operation::DeleteChanges { id } => {
+            batch::delete(&home, &root, &id)?;
+            return Ok(json!({"deleted":true}));
         }
         #[cfg(target_os = "linux")]
         Operation::Backups {} => return Ok(json!(edits::list(&home, &root)?)),

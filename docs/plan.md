@@ -82,7 +82,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
   - The [health tests](../crates/agentbase-backend/tests/health.rs) cover missing scripts, dangling links, duplicate files, shared aliases, competing rule policies and literal opposing instructions. The last check is a [limited hypothesis](health.md).
 - [x] **1.32** Add history, diff, preview and restoration to each writable family. Exercise conflict resolution when the file has changed since capture.
   - The [recovery exercise](settings.md#seeded-recovery-exercise) and [three-way undo tests](../crates/agentbase-backend/tests/edits.rs) verify preview, protected history, exact restore and preservation of unrelated edits to Claude Code JSON, hooks and Codex TOML. Same-field conflicts remain blocked.
-- [ ] **1.33** Verify recovery across interrupted multi-file updates. Show exactly which files changed, which were restored and which still need attention.
+- [x] **1.33** Verify recovery across interrupted multi-file updates. Show exactly which files changed, which were restored and which still need attention.
+  - [Eight change set tests](../crates/agentbase-backend/src/edits/batch/tests.rs) simulated interruption and failure after each of three replacements, reopened the record and checked exact restoration or an explicit conflict. [API](../scripts/test-changes.mjs) and [browser](../scripts/test-changes-browser.mjs) checks cover partial recovery and protected record deletion. Power loss remains unverified.
 
 ### 1.4 Capability and permission intelligence
 

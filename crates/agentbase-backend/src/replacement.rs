@@ -103,7 +103,12 @@ impl Target {
         format!("{}:{}:{}", id.device, id.inode, id.mode)
     }
 
-    fn same_parent(&self) -> bool {
+    pub(crate) fn directory_id(&self) -> Result<(u64, u64), EditError> {
+        let metadata = self.parent.metadata()?;
+        Ok((metadata.dev(), metadata.ino()))
+    }
+
+    pub(crate) fn same_parent(&self) -> bool {
         let Ok(expected) = self.parent.metadata() else {
             return false;
         };
@@ -112,7 +117,7 @@ impl Target {
             .is_ok_and(|now| now.dev() == expected.dev() && now.ino() == expected.ino())
     }
 
-    fn recheck(&self) -> Result<(), EditError> {
+    pub(crate) fn recheck(&self) -> Result<(), EditError> {
         if !self.same_parent()
             || !read_at(&self.parent, &self.name).is_ok_and(|now| now == self.original)
         {

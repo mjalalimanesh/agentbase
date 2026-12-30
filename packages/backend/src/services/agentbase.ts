@@ -23,7 +23,10 @@ export type ProjectOperation =
   | { type: "purgeActivity"; through: number }
   | { type: "previewEdit"; edit: unknown }
   | { type: "applyEdit"; edit: unknown; token: string }
-  | { type: "deleteBackup"; id: string }
+  | { type: "deleteBackup" | "deleteChanges"; id: string }
+  | { type: "changeSets" }
+  | { type: "previewChanges"; request: unknown }
+  | { type: "applyChanges"; request: unknown; token: string }
   | { type: "compare"; from: number; to?: number }
   | { type: "purge"; through: number };
 

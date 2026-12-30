@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom";
+import { ChangeSets } from "@/components/projects/ChangeSets";
 import { CodexSettings } from "@/components/projects/CodexSettings";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -74,14 +75,17 @@ export function ProjectSettings({ id }: { id: string }) {
   );
   if (!query.data) return <p className="text-sm text-ink-muted" role="status">Reading settings…</p>;
   const { sources, resolutions, observedAt } = query.data;
+  const sets = query.data.editable && params.get("runtime") === "changes";
   const layers: Layer[] = ["local", "project", "user"];
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Settings integration" className="flex gap-2">
-        <Button size="sm" variant={codex ? "secondary" : "primary"} aria-pressed={!codex} onClick={() => setParams({ view: "settings" })}>Claude Code</Button>
+      <div role="group" aria-label="Settings integration" className="flex flex-wrap gap-2">
+        <Button size="sm" variant={codex || sets ? "secondary" : "primary"} aria-pressed={!codex && !sets} onClick={() => setParams({ view: "settings" })}>Claude Code</Button>
         <Button size="sm" variant={codex ? "primary" : "secondary"} aria-pressed={codex} onClick={() => setParams({ view: "settings", runtime: "codex" })}>Codex</Button>
+        {query.data.editable && <Button size="sm" variant={sets ? "primary" : "secondary"} aria-pressed={sets}
+          onClick={() => setParams({ view: "settings", runtime: "changes" })}>Change sets</Button>}
       </div>
-      {codex ? report.isError ? <Card role="alert">Codex settings unavailable. <Button variant="secondary" onClick={() => report.refetch()}>Retry Codex</Button></Card>
+      {sets ? <ChangeSets key={id} id={id} settings={query.data} codex={report.data} /> : codex ? report.isError ? <Card role="alert">Codex settings unavailable. <Button variant="secondary" onClick={() => report.refetch()}>Retry Codex</Button></Card>
         : report.data ? <CodexSettings id={id} report={report.data} /> : <p role="status">Reading Codex settings…</p>
         : <>
       <div className="space-y-2">
@@ -137,9 +141,9 @@ export function ProjectSettings({ id }: { id: string }) {
       </Card>
       <Rules rules={sources.flatMap(s => s.rules)} />
       </>}
-      {query.data.editable
+      {!sets && (query.data.editable
         ? <Recovery id={id} sources={sources} codexRevision={report.data?.sources.find(s => s.layer === "project")?.revision} />
-        : <p className="text-sm text-ink-muted">File editing is available on Linux.</p>}
+        : <p className="text-sm text-ink-muted">File editing is available on Linux.</p>)}
     </div>
   );
 }

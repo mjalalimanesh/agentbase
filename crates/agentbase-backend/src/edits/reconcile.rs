@@ -43,9 +43,23 @@ pub(super) fn undo(
     backup: &Backup,
     resource: &ResourceId,
 ) -> Result<String, EditError> {
-    let original = &backup.original;
-    let delta = &backup.info.delta;
-    if backup.component_after.as_ref() != Some(&stamp(current, delta, resource)?) {
+    undo_component(
+        current,
+        &backup.original,
+        &backup.info.delta,
+        resource,
+        backup.component_after.as_ref(),
+    )
+}
+
+pub(super) fn undo_component(
+    current: &str,
+    original: &str,
+    delta: &Delta,
+    resource: &ResourceId,
+    expected: Option<&RevisionId>,
+) -> Result<String, EditError> {
+    if expected != Some(&stamp(current, delta, resource)?) {
         return Err(EditError::Diverged);
     }
     let mut output = current.to_owned();

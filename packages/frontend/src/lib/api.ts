@@ -1,3 +1,4 @@
+import type { ChangeSet, ChangeHistory, BatchPreview, BatchRequest } from "@/lib/changes";
 import type { Health } from "@/lib/health";
 import type { ContextReport, PinChange } from "@/lib/context";
 import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
@@ -88,6 +89,19 @@ export const api = {
   applyEdit: (project: string, edit: ProjectEdit, token: string) =>
     request<RecoveryCopy>(projectEndpoint(project, "settings/apply"), {
       method: "POST", body: JSON.stringify({ edit, token, confirm: true }),
+    }),
+  changeSets: (project: string) => request<ChangeHistory>(projectEndpoint(project, "changes")),
+  previewChanges: (project: string, draft: BatchRequest) =>
+    request<BatchPreview>(projectEndpoint(project, "changes/preview"), {
+      method: "POST", body: JSON.stringify(draft),
+    }),
+  applyChanges: (project: string, draft: BatchRequest, token: string) =>
+    request<ChangeSet>(projectEndpoint(project, "changes/apply"), {
+      method: "POST", body: JSON.stringify({ request: draft, token, confirm: true }),
+    }),
+  deleteChanges: (project: string, id: string) =>
+    request<{ deleted: true }>(projectEndpoint(project, "changes"), {
+      method: "DELETE", body: JSON.stringify({ id, confirm: true }),
     }),
   backups: (project: string) =>
     request<RecoveryCopy[]>(projectEndpoint(project, "settings/backups")),

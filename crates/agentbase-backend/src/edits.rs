@@ -1,5 +1,6 @@
 //! The only settings writer. Typed requests select fixed scopes, never paths.
 //! Previews expose field-level deltas. Recovery copies remain local and private.
+pub mod batch;
 mod reconcile;
 use crate::codex;
 use crate::hooks::{self, Matcher, Script, Trigger};
@@ -40,6 +41,8 @@ pub enum EditError {
     Diverged,
     #[error("Could not prepare a protected recovery copy")]
     Backup,
+    #[error("Recovery storage is full. Review and remove an old change set before proceeding")]
+    Full,
     #[error("Could not prepare the requested change")]
     Io,
     #[error("Replacement could not be verified. Inspect the file and protected recovery copies")]

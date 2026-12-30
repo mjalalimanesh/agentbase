@@ -31,7 +31,7 @@ export function CodexImpact({ field, value }: { field: CodexField; value: CodexV
   return <p className="border-l-2 border-warning pl-3 text-sm">{note[field as keyof typeof note]}</p>;
 }
 
-function Change({ delta }: { delta: EditDelta }) {
+export function Change({ delta }: { delta: EditDelta }) {
   if (delta.kind === "hook") return (
     <div className="space-y-2 text-xs">
       <p className="font-medium text-sm">{delta.trigger} · {delta.matcher}</p>
@@ -171,7 +171,7 @@ export function Recovery({ id, sources, codexRevision }: Props & { codexRevision
   });
   return (
     <section aria-label="Recovery" className="space-y-3 text-sm">
-      <h3 className="font-medium text-base">Recovery copies</h3>
+      <h3 className="font-medium text-[1rem] text-ink">Recovery copies</h3>
       <p className="text-ink-muted">
         Up to 20 recent copies of the complete files stay on this machine. They are separate from history.
         Restore the entire file when its revision matches. If another field changed, preview an undo of just your change.

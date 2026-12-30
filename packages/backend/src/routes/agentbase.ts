@@ -55,6 +55,24 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     }
     return run(req, reply, { type: "applyEdit", edit, token });
   });
+  app.get(path + "/changes", async (req: ProjectRequest, reply) => run(req, reply, { type: "changeSets" }));
+  app.post(path + "/changes/preview", async (req: ProjectRequest, reply) => {
+    return run(req, reply, { type: "previewChanges", request: req.body });
+  });
+  app.post(path + "/changes/apply", async (req: ProjectRequest, reply) => {
+    const { request, token, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true || typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+      return reply.code(400).send({ error: "Confirm a reviewed change set" });
+    }
+    return run(req, reply, { type: "applyChanges", request, token });
+  });
+  app.delete(path + "/changes", async (req: ProjectRequest, reply) => {
+    const { id, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true || typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id)) {
+      return reply.code(400).send({ error: "Confirm the change set to delete" });
+    }
+    return run(req, reply, { type: "deleteChanges", id });
+  });
   app.get(path + "/settings/backups", async (req: ProjectRequest, reply) => run(req, reply, { type: "backups" }));
   app.delete(path + "/settings/backups", async (req: ProjectRequest, reply) => {
     const { id, confirm } = (req.body ?? {}) as { id?: unknown; confirm?: unknown };

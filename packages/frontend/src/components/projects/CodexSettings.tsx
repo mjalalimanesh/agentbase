@@ -5,12 +5,12 @@ import { timeText } from "@/lib/activity";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
-const names: Record<CodexField, string> = {
+export const names: Record<CodexField, string> = {
   approval_policy: "Shell approval policy", sandbox_mode: "Sandbox scope",
   default_permissions: "Permission profile", web_search: "Web search",
   "sandbox_workspace_write.network_access": "Workspace network access", "features.hooks": "Hooks feature",
 };
-const choices: Partial<Record<CodexField, CodexValue[]>> = {
+export const choices: Partial<Record<CodexField, CodexValue[]>> = {
   approval_policy: ["on-request", "never"], web_search: ["disabled", "cached", "live"],
   "sandbox_workspace_write.network_access": ["disabled", "enabled"], "features.hooks": ["disabled", "enabled"],
 };
