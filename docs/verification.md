@@ -39,6 +39,8 @@ For session context, `cargo test --workspace --locked --test origin` uses synthe
 
 [Workflow trace verification](traces.md#access-boundaries) covers prepared files in three external formats, HTTP replay, expiry, deletion, audit downloads and recovery. These tests require no runtime or collector.
 
+The [pilot](pilot.md) runs in a disposable home on Linux. The suites verify scoring and the local browser worksheet. Browser automation supplies no participant data.
+
 ## Legacy contract held by the CLI suite
 
 - `node packages/backend/dist/index.js` uses HOST and PORT, defaulting to 127.0.0.1 and 3742. It writes a PID under the isolated home and removes it on SIGTERM. Production serves the frontend and SPA fallback on non-API paths. Unknown API paths return 404.

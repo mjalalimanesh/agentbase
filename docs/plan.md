@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Try the [workflow example](traces.md) and run the pilot exercises. Additional [session context](activity.md#optional-session-context) is opt-in. The [profile workflow](profiles.md) is verified on Linux. The [settings map](settings.md) covers 18 integrations. Five have source evidence only. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). The [inbox exercise](inbox.md#annotated-exercise) recorded false alarms and missed cases. Validate on an independent sample before changing experimental status. Human pilots remain open.
+**Start here.** Try the [workflow example](traces.md) and run the [local pilot](pilot.md). Additional [session context](activity.md#optional-session-context) is opt-in. The [profile workflow](profiles.md) is verified on Linux. The [settings map](settings.md) covers 18 integrations. Five have source evidence only. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). The [inbox exercise](inbox.md#annotated-exercise) recorded false alarms and missed cases. Validate on an independent sample before changing experimental status. Human pilots remain open.
 
 ## Phase 0 — Completed baseline
 
@@ -183,7 +183,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 - [x] **3D.3** Generate a redacted investigation summary with citations to local evidence, affected tasks and unresolved questions. Verify every factual statement against the fixture.
   - The [redacted report fixture](../crates/agentbase-backend/tests/fixtures/investigation.txt) passed complete text comparison. The browser verifies matching preview and download, selected event citations, configuration values, privacy and deleted evidence. Affected work is identified by scoped sessions.
 - [ ] **Check 3D** Time users locating a failure and explaining what changed. Include a control case where the configuration difference is unrelated to the failure.
-  - [Scripted timings](investigation.md#verified-scope) and unrelated-change control verified. User timing and diagnosis accuracy still need a human pilot.
+  - [Scripted timings](investigation.md#verified-scope) and unrelated-change control verified. The [local exercise](pilot.md#tasks) randomizes case order. User timing and diagnosis accuracy remain unmeasured.
 
 ### 3E · Operational awareness
 
@@ -192,6 +192,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 - [x] **3E.2** Add project health summaries, thresholds, acknowledgement, quiet periods and notification preferences. Test deduplication after reconnect and privacy of notification previews.
   - [HTTP tests](../scripts/test-inbox.mjs) verify scoped summaries, thresholds, replay, restart and privacy. Storage checks cover quiet hours. The browser checks dismissal across reconnects. Counts appear only while the app is open.
 - [ ] **Exit 3** Run the [pilot exercises](product.md#how-we-will-judge-progress). Verify users can identify active agents, actions, context, failures, potential risks and affected tasks. Report monitoring-only return use separately from setup.
+  - The [facilitator worksheet](pilot.md) and [aggregate follow-up](pilot.md#following-week) are ready. [Scoring tests](../scripts/test-pilot.mjs) verify skipped tasks, misses, assistance, practice exclusions and denominators. No human results yet.
 
 ## Phase 4 — Advanced multi-agent observability
 
@@ -227,6 +228,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 - [x] **4.43** Before shared deployment, define identity, project isolation, authorization, administrative ownership, audit access and retention choices. Test cross-project denial, export, deletion and recovery.
   - [Access boundaries](traces.md#access-boundaries) define the local owner and proposed shared roles. Local [HTTP](../scripts/test-traces.mjs), [storage](../crates/agentbase-backend/tests/trace_store.rs) and [browser](../scripts/test-traces-browser.mjs) checks cover project denial, audit export, expiry, deletion and reimport. Shared deployment is unimplemented.
 - [ ] **Exit 4** Have a team reconstruct a cross-runtime failure and a delegation-related incident in two orchestration ecosystems. Confirm the evidence, unknowns and access boundaries without AgentBase controlling execution.
+  - [Chromium](../scripts/test-pilot-browser.mjs) opened the team exercise with synthetic evidence in a disposable workspace. A team still needs to run it and assess coverage.
 
 ## Release review
 

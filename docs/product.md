@@ -185,7 +185,7 @@ Follow the previews with the full portability, monitoring and multi-agent work i
 
 ## How we will judge progress
 
-The main question is whether developers come back while working, even when they have no configuration changes to make. In an opt-in pilot, track the share of activated developers who use monitoring or investigation again the following week without editing settings. Report setup-only use separately. Use interviews to learn which decision a view helped them make.
+The main question is whether developers come back while working, even when they have no configuration changes to make. In an [opt-in pilot](pilot.md), track the share of activated developers who use monitoring or investigation again the following week without editing settings. Report setup-only use separately. Use interviews to learn which decision a view helped them make.
 
 The following are **proposed pilot targets**, with no measured baseline yet.
 

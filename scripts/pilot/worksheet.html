@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{nonce}}'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>AgentBase · Pilot worksheet</title>
+<style>
+  :root { color-scheme: light; font: 16px/1.55 system-ui,sans-serif; background: #f3f5f7; color: #121922 }
+  * { box-sizing:border-box }
+  body { margin:0 auto; width:min(43rem,100%); padding:clamp(1rem,4vw,2.5rem) 1rem }
+  header, footer, .actions { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem }
+  header, footer { justify-content:space-between; color:#475867; font-size:.84rem }
+  header strong { font-size:1.05rem; color:#102235; display:flex; align-items:center; gap:10px }
+  svg { flex:none }
+  main { border:1px solid #d7dee4; border-radius:18px; background:white; padding:clamp(1rem,5vw,2rem); margin:1.25rem 0 }
+  h1 { font-size:clamp(1.45rem,5vw,1.9rem); line-height:1.2; margin:.45rem 0 1rem; letter-spacing:-.035em }
+  h1:focus { outline:none }
+  p { margin:0 0 1rem; color:#435266 }
+  .kicker { font-size:.77rem; letter-spacing:.08em; text-transform:uppercase; color:#006453; font-weight:700; margin:0 }
+  .note { font-size:.9rem; padding:1rem; background:#edf6f3; border-radius:10px; color:#19453b }
+  .actions { margin-top:1rem }
+  .actions + p { margin-top:1rem }
+  button, a { font:600 .9rem/1.4 system-ui,sans-serif; color:#153147; background:white; border:1px solid #b8c6cf;
+    border-radius:9px; cursor:pointer; padding:.7rem 1rem; text-decoration:none; min-height:44px }
+  a { display:inline-flex; align-items:center; gap:.4rem }
+  .primary { background:#006353; color:white; border-color:#006353 }
+  :is(button,a):hover { filter:brightness(.94) }
+  :focus-visible { outline:3px solid #3364bc; outline-offset:3px }
+  button:disabled { cursor:default; opacity:.55 }
+  label { display:flex; align-items:flex-start; gap:.75rem; cursor:pointer; padding:.8rem .25rem; border-top:1px solid #dee4e8; font-size:.95rem }
+  input { accent-color:#006353; margin:3px 0 0; width:18px; height:18px; flex:none }
+  details { margin:1rem 0 }
+  summary { cursor:pointer; color:#006353; font-weight:600 }
+  pre { font-size:.79rem; border-radius:10px; padding:1rem; background:#f3f5f7; overflow-wrap:anywhere; white-space:pre-wrap }
+  code { color:#164943 }
+</style>
+</head>
+<body>
+<header>
+  <strong><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none">
+    <rect width="26" height="26" rx="7" fill="#006353"/>
+    <path d="M6 19 12.8 6 20 19M9 15h8" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  </svg>AgentBase</strong>
+  <span>Facilitator worksheet</span>
+</header>
+<main></main>
+<footer><span>Local only · Synthetic sessions</span><span>Refresh clears answers</span></footer>
+<script nonce="{{nonce}}">
+'use strict';
+const { links, sheet, modes, exercises } = {{setup}};
+const main = document.querySelector('main');
+let mode, tasks;
+const add = (parent, tag, text, style) => {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (style) el.className = style;
+  parent.append(el);
+  return el;
+};
+const paragraph = (text, style) => add(main, 'p', text, style);
+const actions = () => add(main, 'div', null, 'actions');
+function button(row, text, onClick, style) {
+  const el = add(row, 'button', text, style);
+  el.addEventListener('click', onClick);
+  return el;
+}
+function box(text) {
+  const label = add(main, 'label');
+  const input = add(label, 'input');
+  input.type = 'checkbox';
+  add(label, 'span', text);
+  return input;
+}
+function heading(kicker, title) {
+  main.replaceChildren();
+  paragraph(kicker, 'kicker');
+  const h1 = add(main, 'h1', title);
+  h1.tabIndex = -1;
+  h1.focus();
+  window.scrollTo(0,0);
+}
+function introduction() {
+  heading('Local pilot', 'Run an investigation exercise');
+  paragraph('Keep this sheet in a separate window. Read each task aloud. Open the evidence for the participant and record their answers here. The answer key appears after each task.');
+  paragraph('Practice covers all four exercises. The report excludes practice scores. Use a fresh launch for every person or team.', 'note');
+  button(actions(), 'Practice', () => start('practice'), 'primary');
+  paragraph('Only checkmarks, elapsed times, case order, mode and a random worksheet code go into the optional file. No names, notes, screen recording or upload.');
+  const consent = box('The participants agree to timing and local scoring.');
+  const buttons = actions();
+  const developer = button(buttons, 'Developer · 3 tasks', () => start('developer'), 'primary');
+  const team = button(buttons, 'Team · 1 task', () => start('team'));
+  developer.disabled = team.disabled = true;
+  consent.onchange = () => developer.disabled = team.disabled = !consent.checked;
+}
+function start(choice) {
+  mode = choice;
+  tasks = [];
+  next();
+}
+function next() {
+  const sequence = modes[mode];
+  if (sequence.length === tasks.length) return finish();
+  const kind = sequence[tasks.length];
+  const { prompt, checks } = exercises[kind];
+  const timed = 'step' in checks;
+  const count = 'Task ' + (tasks.length + 1) + ' of ' + sequence.length;
+  const title = timed ? 'Compare two runs' : kind === 'workflow' ? 'Reconstruct the incident' : 'Check on current work';
+  heading(mode + ' · ' + count, title);
+  paragraph(prompt);
+  if (kind === 'monitor') paragraph('Press Enter in the pilot terminal to send fresh synthetic events. Open Activity while they are recent. Unfinished sessions become unknown after a minute.', 'note');
+  if (kind === 'workflow') paragraph('Remind the team that the projects belong to one local owner. Ask which evidence they would share and how.', 'note');
+  const open = add(actions(), 'a', timed ? 'Open session ↗' : 'Open evidence ↗');
+  open.href = links[kind];
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  let started, foundMs = null;
+  const elapsed = () => Math.max(0, Math.round(performance.now() - started));
+  function skip() {
+    tasks.push({ kind, skipped: true });
+    next();
+  }
+  const instructions = paragraph('Start as soon as the evidence is visible. Skip only for an interruption or unavailable evidence. Record incorrect or missing answers as misses.');
+  const controls = actions();
+  const begin = button(controls, 'Start timing', () => {
+    started = performance.now();
+    controls.replaceChildren();
+    instructions.textContent = timed ? 'Mark the first step they identify. Stop when their explanation is complete, even if they gave no answer.' : 'Stop after the participant finishes explaining the evidence.';
+    if (timed) {
+      const mark = button(controls, 'Step identified', () => {
+        foundMs = elapsed();
+        mark.textContent = 'Step marked';
+        mark.disabled = true;
+        stop.focus();
+      }, 'primary');
+      mark.focus();
+    }
+    const stop = button(controls, 'Stop and score', () => score(elapsed()), timed ? '' : 'primary');
+    button(controls, 'Interrupted', skip);
+    if (!timed) stop.focus();
+  }, 'primary');
+  begin.disabled = true;
+  open.onclick = () => { begin.disabled = false; };
+  button(controls, 'Skip task', skip);
+
+  function score(answerMs) {
+    heading(count + ' · Answer key', 'Score the response');
+    paragraph('Check only what the participant established. Score the first step they identified. Leave errors and missing answers unchecked. Keep this key private until the end.');
+    const fields = Object.entries(checks).map(([key, label]) => [key, box(label)]);
+    const assisted = box('The facilitator gave a hint or helped with this task.');
+    button(actions(), tasks.length + 1 === sequence.length ? 'Review scores' : 'Next task', () => {
+      tasks.push({ kind, foundMs, answerMs, assisted: assisted.checked,
+        checks: Object.fromEntries(fields.map(([k, input]) => [k, input.checked])) });
+      next();
+    }, 'primary');
+  }
+}
+function finish() {
+  heading(mode + ' · Complete', 'Review before saving');
+  for (const task of tasks) {
+    if (task.skipped) {
+      paragraph(task.kind + ' · skipped');
+      continue;
+    }
+    const answers = Object.values(task.checks);
+    paragraph(task.kind + ' · ' + answers.filter(Boolean).length + ' of ' + answers.length + ' checks · ' +
+      (task.foundMs === null ? '' : (task.foundMs / 1000).toFixed(1) + 's to step · ') +
+      (task.answerMs / 1000).toFixed(1) + 's total' + (task.assisted ? ' · assisted' : ''));
+  }
+  paragraph('This file stays on your device. Protect it as participant data. Closing this sheet or stopping the pilot cannot remove downloaded copies.', 'note');
+  const json = JSON.stringify({ version: 1, mode, sheet, tasks }, null, 2);
+  const details = add(main, 'details');
+  add(details, 'summary', 'Preview the complete file');
+  add(details, 'pre', json);
+  const row = actions();
+  button(row, 'Download scores', () => {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'agentbase-' + mode + '-' + sheet.slice(0,8) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'primary');
+  button(row, 'Clear this sheet', () => {
+    tasks = [];
+    heading('Local pilot', 'Answers cleared');
+    paragraph('Close this window and the evidence tabs. Type q in the pilot terminal to remove the temporary workspace.');
+  });
+}
+introduction();
+</script>
+</body>
+</html>
