@@ -486,7 +486,7 @@ function isUnderBase(p: string, bases: string[]): boolean {
 
 // All skill directories writes may target: every agent's global/extra dirs
 // plus each discovered project's per-agent skill dirs. Project directories
-// are pre-trusted via reconcileTrustedDirs at startup/config-save.
+// come only from the current grants returned by loadConfig.
 export async function getKnownSkillBases(): Promise<string[]> {
   const globalBases = AGENT_DEFINITIONS.flatMap((a) => [
     expandHome(a.globalDir),

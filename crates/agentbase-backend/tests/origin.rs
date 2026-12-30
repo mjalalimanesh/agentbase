@@ -133,10 +133,13 @@ fn selected_pid_needs_the_same_pipe_and_project_without_a_process_scan() {
     let project = Project::open(home.path(), &root).unwrap();
     let mut store = Store::open(home.path(), &project.workspace).unwrap();
     store.set_collection(true, true).unwrap();
-    write(
-        &home.path().join(".skillhub/trusted-dirs.json"),
-        serde_json::to_vec(&[home.path()]).unwrap(),
-    );
+    use agentbase_backend::directories;
+    let rev = directories::list(home.path()).unwrap().revision;
+    let change = directories::Change::Replace {
+        roots: vec![home.path().to_str().unwrap().to_owned()],
+    };
+    let preview = directories::preview(home.path(), &rev, &change).unwrap();
+    directories::apply(home.path(), &rev, &change, &preview.review, true).unwrap();
     // A fixed byte forwarder stands in for an external CLI. No agent, Git or
     // shell is invoked. Keep the writing end open until the reader saves a row.
     for (index, cwd, matching_pipe) in [

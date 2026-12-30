@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 import { connect } from './lib/activity.mjs';
@@ -81,7 +81,7 @@ if (process.platform !== 'win32') await isolatedHome(async fixture => {
     await request(base + '/activity', { method: 'DELETE', body: { through, confirm: true } });
     assert.ok((await request(base + '/inbox')).groups.every(g => g.rule === 'configuration'));
     assert.deepEqual((await request(overview)).projects.find(p => p.id === id).inbox.notifications, []);
-    await put(join(fixture.home, '.skillhub/trusted-dirs.json'), []);
+    await put(grantPath(fixture.home), []);
     await request(base + '/inbox', { status: 403 });
     assert.equal((await request(overview)).projects.length, 0);
   }, opts);

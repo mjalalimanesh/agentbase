@@ -8,6 +8,21 @@ import type { Activity, ActivityOverview, Investigation, WorktreeBaseline } from
 import type { McpServer, McpReview, SkillFile, SkillFileWriteResult, ProjectRoot, AgentTemplate } from "@/lib/types";
 import type { SettingsLayers, CodexReport, HooksReport, EditPreview, ProjectEdit, RecoveryCopy, Comparison, Inventory, InventoryResult, SettingsReport, Snapshot } from "@/lib/agentbase";
 
+export interface DirectoryList {
+  revision: string;
+  roots: string[];
+  unavailable: string[];
+  canRestore: boolean;
+}
+export type DirectoryChange = { type: "replace"; roots: string[] } | { type: "restore" | "forget" };
+export interface DirectoryPreview {
+  review: string;
+  roots: string[];
+  added: string[];
+  removed: string[];
+  forget: boolean;
+}
+
 const BASE = "";
 
 function projectEndpoint(project: string, suffix: string) {
@@ -291,10 +306,20 @@ export const api = {
 
   getConfig: () => request<any>("/api/config"),
 
-  saveConfig: (config: any) =>
-    request<any>("/api/config", {
+  updatePreferences: (preferences: Record<string, unknown>) =>
+    request<unknown>("/api/preferences", {
       method: "PUT",
-      body: JSON.stringify(config),
+      body: JSON.stringify(preferences),
+    }),
+
+  directories: () => request<DirectoryList>("/api/agentbase/directories"),
+  previewDirectories: (revision: string, change: DirectoryChange) =>
+    request<DirectoryPreview>("/api/agentbase/directories/preview", {
+      method: "POST", body: JSON.stringify({ revision, change }),
+    }),
+  applyDirectories: (revision: string, change: DirectoryChange, review: string) =>
+    request<DirectoryList>("/api/agentbase/directories/apply", {
+      method: "POST", body: JSON.stringify({ revision, change, review, confirm: true }),
     }),
 
   browse: (path: string) =>

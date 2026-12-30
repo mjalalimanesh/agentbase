@@ -1,3 +1,4 @@
+import { getTrustedDirs } from "./trusted-dirs.js";
 import { readFile, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -40,7 +41,7 @@ async function configPath(): Promise<string> {
   return join(homedir(), CONFIG_FILE);
 }
 
-export async function loadConfig(): Promise<PluginConfig> {
+async function readPreferences(): Promise<PluginConfig> {
   const p = await configPath();
   try {
     await access(p);
@@ -51,13 +52,18 @@ export async function loadConfig(): Promise<PluginConfig> {
   }
 }
 
-export async function saveConfig(config: PluginConfig): Promise<void> {
+// Keep the old settings document intact. Its projectDirs field grants no access.
+export async function loadConfig(): Promise<PluginConfig> {
+  return { ...await readPreferences(), projectDirs: await getTrustedDirs() };
+}
+
+async function saveConfig(config: PluginConfig): Promise<void> {
   const p = await configPath();
   await writeFile(p, JSON.stringify(config, null, 2), "utf-8");
 }
 
 export async function addPlugin(plugin: Plugin): Promise<PluginConfig> {
-  const config = await loadConfig();
+  const config = await readPreferences();
   const existing = config.plugins.findIndex(
     (pl) => pl.type === plugin.type && pl.name === plugin.name
   );
@@ -67,26 +73,26 @@ export async function addPlugin(plugin: Plugin): Promise<PluginConfig> {
     config.plugins.push(plugin);
   }
   await saveConfig(config);
-  return config;
+  return { ...config, projectDirs: await getTrustedDirs() };
 }
 
 export async function removePlugin(
   type: string,
   name: string
 ): Promise<PluginConfig> {
-  const config = await loadConfig();
+  const config = await readPreferences();
   config.plugins = config.plugins.filter(
     (pl) => !(pl.type === type && pl.name === name)
   );
   await saveConfig(config);
-  return config;
+  return { ...config, projectDirs: await getTrustedDirs() };
 }
 
 export async function updatePreferences(
   prefs: Partial<UserPreferences>
 ): Promise<PluginConfig> {
-  const config = await loadConfig();
+  const config = await readPreferences();
   config.preferences = { ...config.preferences, ...prefs };
   await saveConfig(config);
-  return config;
+  return { ...config, projectDirs: await getTrustedDirs() };
 }

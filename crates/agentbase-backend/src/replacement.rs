@@ -131,9 +131,29 @@ impl Target {
         self.install_with(proposed, || Ok(()), || {})
     }
 
+    /// A private owner file may need tighter permissions than the input.
+    pub(crate) fn install_private(&self, proposed: &str) -> Result<(), EditError> {
+        self.install_mode(proposed, 0o600, || Ok(()), || {})
+    }
+
     fn install_with(
         &self,
         proposed: &str,
+        after_stage: impl FnOnce() -> Result<(), EditError>,
+        before_swap: impl FnOnce(),
+    ) -> Result<(), EditError> {
+        self.install_mode(
+            proposed,
+            self.original.identity.mode,
+            after_stage,
+            before_swap,
+        )
+    }
+
+    fn install_mode(
+        &self,
+        proposed: &str,
+        mode: u32,
         after_stage: impl FnOnce() -> Result<(), EditError>,
         before_swap: impl FnOnce(),
     ) -> Result<(), EditError> {
@@ -160,7 +180,7 @@ impl Target {
         let mut exchanged = false;
         let result = (|| {
             staged.write_all(proposed.as_bytes())?;
-            staged.set_permissions(std::fs::Permissions::from_mode(self.original.identity.mode))?;
+            staged.set_permissions(std::fs::Permissions::from_mode(mode))?;
             staged.sync_all()?;
             let staged_id = Identity::read(&staged)?;
             after_stage()?;

@@ -1,7 +1,8 @@
 // Synthetic input shared by the legacy scanners, HTTP tests and Rust parity checks.
 // Import backend modules only after isolating HOME. Several cache paths at import.
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -18,7 +19,23 @@ export function directoryLink(target, path) {
   return symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
-export async function isolatedHome(run) {
+// Synthetic grants mirror the Linux worker's persisted representation. The
+// production API tests exercise initial approval from an empty home directly.
+export function grantPath(home) {
+  return join(home,'.skillhub',process.platform === 'linux' ? 'agentbase-directories.json' : 'trusted-dirs.json');
+}
+
+export async function grantFixture(home, projects) {
+  await mkdir(join(home, '.skillhub'), { recursive: true, mode: 0o700 });
+  const meta = await stat(projects, { bigint: true });
+  const data = process.platform === 'linux'
+    ? { version: 1, grants: [{ path: projects, identity: String(meta.dev) + ':' + String(meta.ino),
+      tag: randomBytes(32).toString('hex') }], previous: null }
+    : [projects];
+  await writeFile(grantPath(home), JSON.stringify(data), { mode: 0o600 });
+}
+
+export async function isolatedHome(run, { trusted = true } = {}) {
   const root = await mkdtemp(join(resolve(tmpdir()), 'agentbase-test-'));
   const home = join(root, 'home');
   const projects = join(root, 'projects');
@@ -35,6 +52,7 @@ export async function isolatedHome(run) {
     assert.equal(homedir(), home);
     await put(join(project, 'package.json'), {});
     await put(join(home, 'skillhub.config.json'), { projectDirs: [projects] });
+    if (trusted) await grantFixture(home, projects);
     return await run({ root, home, projects, project, env });
   } finally {
     for (const key of Object.keys(env)) {

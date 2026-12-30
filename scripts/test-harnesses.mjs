@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grantFixture } from './lib/fixtures.mjs';
 import { access, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, platform, tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -51,7 +52,7 @@ try {
   const projects = join(root, 'projects'), project = join(projects, 'demo');
   await put(join(project, 'package.json'), '{}');
   await put(join(home, 'skillhub.config.json'), JSON.stringify({ projectDirs: [projects] }));
-  await put(join(home, '.skillhub', 'trusted-dirs.json'), JSON.stringify([projects]));
+  await grantFixture(home, projects);
   await check('environment overrides, tilde expansion and blank-home fallback', async () => {
     assert.equal(pi, process.env.PI_CODING_AGENT_DIR); assert.equal(dsh, process.env.DSH_HOME);
     process.env.DSH_HOME = '  '; assert.equal(paths.getDshHome(), join(home, '.dsh'));

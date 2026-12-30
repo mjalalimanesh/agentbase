@@ -3,7 +3,7 @@ import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { connect, untilActivity } from './lib/activity.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, grantFixture, isolatedHome, put } from './lib/fixtures.mjs';
 import { binary } from './lib/worker.mjs';
 
 if (process.platform === 'linux') await isolatedHome(async fixture => {
@@ -50,11 +50,11 @@ if (process.platform === 'linux') await isolatedHome(async fixture => {
     const reader = connect(fixture, 'codex');
     reader.feed([begin('untrusted')]);
     await untilActivity(view, 6);
-    const trust = join(fixture.home, '.skillhub/trusted-dirs.json');
+    const trust = grantPath(fixture.home);
     await put(trust, []);
     await reader.waitForStop(2);
     await request(endpoint, { status: 403 });
-    await put(trust, [fixture.projects]);
+    await grantFixture(fixture.home, fixture.projects);
     const final = await view();
     assert.equal(final.entries.length, 6);
     assert.ok(final.entries.every(e => e.event.kind === 'started'));

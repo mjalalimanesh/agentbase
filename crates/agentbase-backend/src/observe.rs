@@ -1,7 +1,7 @@
 //! Optional local stdin reader. There is no network endpoint for raw events.
 use agentbase_backend::{
     activity::{Adapter, Consent, Kind, observe_origin, project_hook},
-    local::{Project, now_ms, read_small},
+    local::{Project, now_ms},
     registry::Runtime,
     storage::Store,
 };
@@ -15,11 +15,16 @@ const DENIED: &str =
 const STOPPED: &str = "Collection stopped. Check project trust, consent and private storage.";
 const INPUT: &str = "Expected one supported JSON Lines stream with a session start.";
 
-fn trusted(home: &Path, parent: &Path) -> bool {
-    read_small(&home.join(".skillhub/trusted-dirs.json"), LIMIT)
+#[cfg(target_os = "linux")]
+use agentbase_backend::directories::grant;
+
+#[cfg(not(target_os = "linux"))]
+fn grant(home: &Path, parent: &Path) -> Option<String> {
+    agentbase_backend::local::read_small(&home.join(".skillhub/trusted-dirs.json"), LIMIT)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Vec<PathBuf>>(&bytes).ok())
         .is_some_and(|paths| paths.iter().any(|p| p == parent))
+        .then(|| "legacy".to_owned())
 }
 
 // Check the original consent generation while waiting, before projecting a
@@ -31,11 +36,12 @@ struct Input<'a> {
     root: &'a Path,
     store: Store,
     permission: Consent,
+    grant: String,
 }
 
 impl Input<'_> {
     fn check(&self) -> Result<(), &'static str> {
-        if !trusted(self.home, self.parent)
+        if grant(self.home, self.parent).as_ref() != Some(&self.grant)
             || std::env::current_dir().map_err(|_| STOPPED)? != self.root
             || self.store.activity_permission().map_err(|_| STOPPED)? != self.permission
         {
@@ -108,9 +114,7 @@ pub fn run(args: &[String]) -> Result<(), &'static str> {
     let root = std::env::current_dir().map_err(|_| DENIED)?;
     let home = std::env::var_os("HOME").map(PathBuf::from).ok_or(DENIED)?;
     let parent = root.parent().ok_or(DENIED)?;
-    if !trusted(&home, parent) {
-        return Err(DENIED);
-    }
+    let grant = grant(&home, parent).ok_or(DENIED)?;
     let project = Project::open(parent, &root).map_err(|_| DENIED)?;
     let store = Store::open(&home, &project.workspace).map_err(|_| STOPPED)?;
     let permission = store.activity_permission().map_err(|_| DENIED)?;
@@ -123,6 +127,7 @@ pub fn run(args: &[String]) -> Result<(), &'static str> {
         root: &root,
         store,
         permission,
+        grant,
     });
     if hook_mode {
         let mut input = Vec::new();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 import { example, traceClient } from './lib/traces.mjs';
@@ -115,7 +115,7 @@ if (process.platform !== 'win32') await isolatedHome(async fixture => {
     const saved=await x.store(disputed,changed.review);
     assert.ok(saved.gaps>recovered.gaps);
     assert.deepEqual((await x.read(project,saved.id)).report,changed.report);
-    await put(join(fixture.home,'.skillhub/trusted-dirs.json'),[]);
+    await put(grantPath(fixture.home),[]);
     await request(a,{status:403});
   },env);
   console.log('Trace API passed for consent, preview, cross-project denial, replay, late findings, restart, deletion and recovery.');

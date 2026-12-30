@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { AgentBaseError, agentBaseOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
+import { AgentBaseError, agentBaseOverview, agentBaseEnabled, directoryOperation, projectOperation, type ProjectOperation } from "../services/agentbase.js";
 
 const path = "/api/agentbase/projects/:id";
 type ProjectRequest = FastifyRequest<{ Params: { id: string } }>;
@@ -26,6 +26,26 @@ async function run(request: ProjectRequest, reply: FastifyReply, operation: Proj
 }
 
 export default async function agentbaseRoutes(app: FastifyInstance) {
+
+  const directories = "/api/agentbase/directories";
+  const directoryRequest = async (reply: FastifyReply, operation: unknown) => {
+    reply.header("Cache-Control", "no-store");
+    try { return await directoryOperation(operation, clientSignal(reply)); }
+    catch (error) {
+      if (error instanceof AgentBaseError) return reply.code(error.status).send({ error: error.message });
+      return reply.code(503).send({ error: "Directory review unavailable" });
+    }
+  };
+  app.get(directories, async (_, reply) => directoryRequest(reply, { type: "list" }));
+  app.post(directories + "/preview", async (req, reply) => {
+    const { revision, change } = (req.body ?? {}) as Record<string, unknown>;
+    return directoryRequest(reply, { type: "preview", revision, change });
+  });
+  app.post(directories + "/apply", async (req, reply) => {
+    const { revision, change, review, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true) return reply.code(400).send({ error: "Confirm the reviewed directory list" });
+    return directoryRequest(reply, { type: "apply", revision, change, review, confirm });
+  });
 
   app.get("/api/agentbase/activity", async (_req, reply) => {
     try { return await agentBaseOverview("activity", clientSignal(reply)); }

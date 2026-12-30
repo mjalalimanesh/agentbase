@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 import { connect, source, untilActivity } from './lib/activity.mjs';
@@ -87,7 +87,7 @@ if (process.platform !== 'win32') {
       await request(path, { method: 'DELETE', body: { through: paused.entries[0].id, confirm: true } });
       assert.equal((await view()).entries.length, 0);
       assert.equal((await request(root + '/history')).length, 2);
-      await put(join(fixture.home, '.skillhub/trusted-dirs.json'), []);
+      await put(grantPath(fixture.home), []);
       await connect(fixture, 'codex').end(codex, 2);
       await request(path, { status: 403 });
     }, { AGENTBASE_BIN: binary });

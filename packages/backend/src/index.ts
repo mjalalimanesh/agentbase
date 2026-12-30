@@ -8,8 +8,6 @@ import { localCredentials } from "./services/auth.js";
 import { localBind, requireLocal } from "./services/local-access.js";
 import { progressFeed } from "./services/progress.js";
 import { stopRunningServer, writePidFile, removePidFile } from "./services/lifecycle.js";
-import { loadConfig } from "./services/plugins.js";
-import { reconcileTrustedDirs } from "./services/trusted-dirs.js";
 import agentRoutes from "./routes/agents.js";
 import agentbaseRoutes from "./routes/agentbase.js";
 import skillRoutes from "./routes/skills.js";
@@ -62,11 +60,6 @@ if (loggerOption) {
   });
 }
 const credentials = await localCredentials();
-
-// Trust all configured project directories so previously saved dirs are
-// writable without re-confirming them.
-const startupConfig = await loadConfig();
-await reconcileTrustedDirs(startupConfig.projectDirs || []);
 
 const distPath = process.env.SKILLHUB_FRONTEND_DIST || join(__dirname, "../../frontend/dist");
 const isProduction = existsSync(distPath);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 
@@ -63,7 +63,7 @@ if (process.platform === 'linux') {
       assert.equal((await backups()).length, 2);
       await remove(true);
       assert.equal((await backups()).length, 1);
-      await put(join(home, '.skillhub/trusted-dirs.json'), []);
+      await put(grantPath(home), []);
       await preview(edit, 403);
       await apply(edit, first.token, 403);
     }, { AGENTBASE_BIN: binary });

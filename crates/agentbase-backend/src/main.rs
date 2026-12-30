@@ -16,6 +16,7 @@ use agentbase_backend::{
 };
 #[cfg(target_os = "linux")]
 use agentbase_backend::{
+    directories,
     edits::{self, Edit, EditError, batch},
     profiles,
 };
@@ -37,6 +38,11 @@ enum View {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "action", deny_unknown_fields)]
 enum Request {
+    #[cfg(target_os = "linux")]
+    Directories {
+        version: u8,
+        operation: directories::Operation,
+    },
     Overview {
         version: u8,
         roots: Vec<(PathBuf, PathBuf)>,
@@ -171,6 +177,9 @@ enum Error {
     Edit(#[from] EditError),
     #[cfg(target_os = "linux")]
     #[error(transparent)]
+    Directories(#[from] directories::Error),
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
     Profile(#[from] profiles::Error),
     #[error(transparent)]
     Local(#[from] LocalError),
@@ -187,6 +196,8 @@ impl Error {
         let code = match self {
             #[cfg(target_os = "linux")]
             Error::Profile(error) => error.status(),
+            #[cfg(target_os = "linux")]
+            Error::Directories(error) => error.status(),
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::UnsafePath) => 403,
             #[cfg(target_os = "linux")]
@@ -221,6 +232,30 @@ impl Error {
 
 fn handle(request: Request) -> Result<Value, Error> {
     let (mut root, op) = match request {
+        #[cfg(target_os = "linux")]
+        Request::Directories {
+            version: 1,
+            operation,
+        } => {
+            use directories::Operation as Action;
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .ok_or(StoreError::UnsafePath)?;
+            return Ok(match operation {
+                Action::List => json!(directories::list(&home)?),
+                Action::Preview { revision, change } => {
+                    json!(directories::preview(&home, &revision, &change)?)
+                }
+                Action::Apply {
+                    revision,
+                    change,
+                    review,
+                    confirm,
+                } => json!(directories::apply(
+                    &home, &revision, &change, &review, confirm
+                )?),
+            });
+        }
         Request::Overview {
             version: 1,
             roots,
@@ -233,6 +268,8 @@ fn handle(request: Request) -> Result<Value, Error> {
             let rows: Vec<_> = roots
                 .into_iter()
                 .map(|(parent, project)| {
+                    #[cfg(target_os = "linux")]
+                    directories::grant(&home, &parent)?;
                     let root = Project::open(&parent, &project).ok()?;
                     if matches!(view, View::Notices) {
                         inbox::notices(&home, &root, now)
@@ -257,7 +294,16 @@ fn handle(request: Request) -> Result<Value, Error> {
             parent,
             project,
             operation,
-        } => (Project::open(&parent, &project)?, operation),
+        } => {
+            #[cfg(target_os = "linux")]
+            {
+                let home = std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .ok_or(StoreError::UnsafePath)?;
+                directories::grant(&home, &parent).ok_or(LocalError::Untrusted)?;
+            }
+            (Project::open(&parent, &project)?, operation)
+        }
         _ => return Err(Error::Invalid),
     };
     root.codex_home = std::env::var_os("CODEX_HOME").map(PathBuf::from);

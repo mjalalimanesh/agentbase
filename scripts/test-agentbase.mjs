@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { bundle, isolatedHome, put, seedSkills } from './lib/fixtures.mjs';
+import { grantPath, bundle, isolatedHome, put, seedSkills } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 
@@ -86,7 +86,7 @@ await isolatedHome(async fixture => {
       await request(history + '/compare', { method: 'POST', body: { from: older.id }, status: 404 });
       assert.equal((await erase(newer.id)).deleted, 1);
       assert.deepEqual(await request(history), []);
-      await put(join(home, '.skillhub/trusted-dirs.json'), []);
+      await put(grantPath(home), []);
       await request(path + '/inventory', { status: 403 });
     }, active);
   }

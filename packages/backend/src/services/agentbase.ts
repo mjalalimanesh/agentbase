@@ -140,12 +140,18 @@ async function runWorker(input: string, signal?: AbortSignal): Promise<unknown> 
   }
 }
 
+export function directoryOperation(operation: unknown, signal?: AbortSignal) {
+  if (process.platform !== "linux") throw new AgentBaseError(503, "Directory changes require Linux");
+  return withWorker(signal, () => runWorker(JSON.stringify({ version: 1, action: "directories", operation }), signal));
+}
+
 export function projectOperation(id: string, operation: ProjectOperation, signal?: AbortSignal) {
   return withWorker(signal, () => forProject(id, operation, signal));
 }
 
 async function forProject(id: string, operation: ProjectOperation, signal?: AbortSignal) {
   const { projectDirs } = await loadConfig();
+  if (!projectDirs.length) throw new AgentBaseError(403, "No trusted project directories");
   const projects = await discoverProjects(projectDirs || []);
   const matches = [...new Set(projects.filter(p => p.id === id).map(p => p.path))];
   if (!matches.length) throw new AgentBaseError(404, "Project not found");

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 import { post, worktreeFiles, worktreeClient, worktreeSessions } from './lib/worktrees.mjs';
@@ -71,7 +70,7 @@ if (process.platform === 'linux') await isolatedHome(async fixture => {
     await context(peer);
     assert.deepEqual(await check({ subject: selection.subject }),[]);
     await check(selection,403);
-    await put(join(fixture.home,'.skillhub/trusted-dirs.json'),[]);
+    await put(grantPath(fixture.home),[]);
     await check(selection,403);
   },env);
   console.log('Worktree API passed for explicit selection, cross-runtime evidence, authentication, scope, expiry of grants and deletion.');

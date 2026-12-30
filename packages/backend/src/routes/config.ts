@@ -1,28 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import {
   loadConfig,
-  saveConfig,
   addPlugin,
   removePlugin,
   updatePreferences,
 } from "../services/plugins.js";
 import { detectInstalledPlugins } from "../services/installed-plugins.js";
-import { reconcileTrustedDirs } from "../services/trusted-dirs.js";
 
 export default async function configRoutes(app: FastifyInstance) {
   app.get("/api/config", async () => {
     return loadConfig();
-  });
-
-  app.put("/api/config", async (request, reply) => {
-    const body = request.body as Record<string, unknown>;
-    const config = await loadConfig();
-    const merged = { ...config, ...body };
-    await saveConfig(merged);
-    await reconcileTrustedDirs(
-      Array.isArray(merged.projectDirs) ? merged.projectDirs : []
-    );
-    return merged;
   });
 
   app.post("/api/plugins", async (request, reply) => {

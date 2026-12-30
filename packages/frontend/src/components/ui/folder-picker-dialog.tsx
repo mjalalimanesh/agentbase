@@ -72,7 +72,7 @@ export function FolderPickerDialog({
         <DialogHeader>
           <DialogTitle>Select a folder</DialogTitle>
           <DialogDescription>
-            Browsing the machine running SkillHub.
+            Browsing the machine running AgentBase.
           </DialogDescription>
         </DialogHeader>
 

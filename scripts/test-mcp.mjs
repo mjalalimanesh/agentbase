@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, grantFixture, isolatedHome, put } from './lib/fixtures.mjs';
 import { withCli } from './lib/cli-fixture.mjs';
 import { binary } from './lib/worker.mjs';
 
@@ -91,10 +91,12 @@ await isolatedHome(async fixture => {
     lastId = fresh.id;
     lastTicket = (await preview(lastId)).ticket;
     await request('/api/mcp/auth/' + lastId, { method: 'PUT', body: { confirm: true, headers: { Authorization: 'PRIVATE' } } });
-    await put(join(home, '.skillhub/trusted-dirs.json'), []);
-    await preview(lastId, 'tools', 403);
+    await put(grantPath(home), []);
+    // Removing the root also removes its server from discovery.
+    assert.ok(!(await request('/api/mcp')).servers.some(server => server.id === lastId));
+    await preview(lastId, 'tools', 404);
     assert.deepEqual(await calls(), prior);
-    await put(join(home, '.skillhub/trusted-dirs.json'), [fixture.projects]);
+    await grantFixture(home,fixture.projects);
   }, mock);
   await withCli(fixture, async ({ request }) => {
     assert.equal((await request('/api/mcp/auth/' + lastId)).headerCount, 0);

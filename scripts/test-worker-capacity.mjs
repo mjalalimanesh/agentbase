@@ -7,14 +7,13 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { isolatedHome, put } from './lib/fixtures.mjs';
+import { grantPath, grantFixture, isolatedHome, put } from './lib/fixtures.mjs';
 
 await isolatedHome(async fixture => {
   const { root, home, projects } = fixture;
   const previous = process.env.AGENTBASE_BIN;
   const binary = join(root, 'fixture-worker');
-  const trusted = join(home, '.skillhub/trusted-dirs.json');
-  await put(trusted, [projects]);
+  const trusted = grantPath(home);
   const original = childProcess.spawn;
   const live = new Set();
   const calls = [];
@@ -79,7 +78,7 @@ await isolatedHome(async fixture => {
     assert.equal(calls.filter(type => type === 'history').length,1);
     assert.ok(!calls.includes('capture'));
     assert.deepEqual(await Promise.all(occupied),Array(4).fill('health'));
-    await put(trusted,[projects]);
+    await grantFixture(home,projects);
 
     const stalled = all();
     await until(() => live.size === 4);

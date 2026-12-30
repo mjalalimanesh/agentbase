@@ -44,7 +44,7 @@ if (process.platform !== 'win32') {
       await assert.rejects(localCredentials(home), /credential/);
       assert.deepEqual(await readFile(file), bytes);
       assert.equal((await stat(file)).mode, mode);
-    });
+    }, { trusted: false });
   }
 }
 

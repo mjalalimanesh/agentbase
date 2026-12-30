@@ -27,7 +27,7 @@ npm run dev
 
 For a single local server, use `npm start` and open [127.0.0.1 on port 3742](http://127.0.0.1:3742). It builds the UI, server and Rust worker. `npm run preview` reuses the existing local builds without compiling. Rebuild after source changes.
 
-For development, open [localhost on port 5173](http://localhost:5173). Add the directory containing your projects in Settings. Use **Activity** to connect a [Codex or Claude Code session](docs/activity.md). Collection starts off. The [Inbox](docs/inbox.md) groups failures, blocked work and security findings with evidence links. The **Library** contains the existing configuration dashboard. Open a project to inspect skill sources, review [settings and permission changes](docs/settings.md), save snapshots and recover supported edits. Use [Profiles](docs/profiles.md) to compare and reuse settings across projects. Compare a failed session with a successful run in the same project or a [linked Git worktree](docs/investigation.md#compare-linked-worktrees-on-linux). Open **Traces** and try the [example investigation](docs/traces.md) to follow a failed workflow across systems. See the [delivery checklist](docs/plan.md) for coverage limits.
+For development, open [localhost on port 5173](http://localhost:5173). On Linux, open **Settings → Project directories**, add the folder containing your projects and choose **Review changes**. [Confirm directory access](docs/directories.md) to start discovery. Older SkillHub lists need a fresh review. Use **Activity** to connect a [Codex or Claude Code session](docs/activity.md). Collection starts off. The [Inbox](docs/inbox.md) groups failures, blocked work and security findings with evidence links. The **Library** contains the existing configuration dashboard. Open a project to inspect skill sources, review [settings and permission changes](docs/settings.md), save snapshots and recover supported edits. Use [Profiles](docs/profiles.md) to compare and reuse settings across projects. Compare a failed session with a successful run in the same project or a [linked Git worktree](docs/investigation.md#compare-linked-worktrees-on-linux). Open **Traces** and try the [example investigation](docs/traces.md) to follow a failed workflow across systems. See the [delivery checklist](docs/plan.md) for coverage limits.
 
 To try the app with disposable projects and synthetic session evidence on Linux, run `npm run pilot`. The [local pilot guide](docs/pilot.md) explains the scripted examples and optional scoring.
 
@@ -174,7 +174,7 @@ packages/
 │       │   ├── plugins/     # PluginsPage (detected + custom plugins, expandable)
 │       │   ├── memories/    # MemoriesPage, AgentMemoriesPage, MemoryDetailPage
 │       │   ├── instructions/# InstructionsPage, ProjectInstructionsPage, InstructionDetailPage
-│       │   ├── settings/    # SettingsPage (scope, method, theme, telemetry, project dirs)
+│       │   ├── settings/    # SettingsPage (project access and library preferences)
 │       │   ├── layout/      # Layout, Sidebar, PageHeader
 │       │   └── ui/          # Radix-based primitives (button, card, badge, dialog, etc.)
 │       ├── hooks/         # useWebSocket

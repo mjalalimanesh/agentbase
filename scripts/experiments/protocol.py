@@ -116,7 +116,10 @@ def install_fixture(env, cwd):
     # Solely for this isolated synthetic CLI. No imported code, user settings or remote tools.
     private = Path(env["HOME"], ".skillhub")
     private.mkdir(mode=0o700)
-    (private / "trusted-dirs.json").write_text(json.dumps([str(cwd.parent)]))
+    location = cwd.parent.stat()
+    grant = {"path": str(cwd.parent), "identity": f"{location.st_dev}:{location.st_ino}", "tag": "a" * 64}
+    (private / "agentbase-directories.json").write_text(json.dumps({"version": 1, "grants": [grant], "previous": None}))
+    (private / "agentbase-directories.json").chmod(0o600)
     worker(env, cwd, {"type": "activityConsent", "enabled": True, "connections": True})
     names = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
              "PostToolUseFailure", "SessionEnd", "StopFailure", "SubagentStart", "SubagentStop"]

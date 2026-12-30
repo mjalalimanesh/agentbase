@@ -7,6 +7,8 @@ pub mod comparison;
 pub mod configuration;
 pub mod context;
 #[cfg(target_os = "linux")]
+pub mod directories;
+#[cfg(target_os = "linux")]
 pub mod edits;
 pub mod health;
 pub mod history;

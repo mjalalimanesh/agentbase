@@ -5,7 +5,7 @@ AgentBase only reads sources that you connect. It never scans a process list, at
 ## Connect one session
 
 1. From the AgentBase checkout run `npm run dev` with stable Rust, Node 22 and npm dependencies installed. Keep the server running. In a terminal for your runtime, set `AGENTBASE_BIN` to the absolute path of this checkout's `target/debug/agentbase-backend`.
-2. In Settings, add the trusted directory containing your project. Open the project, choose Activity and review **Enable collection**. This gives permission to save metadata for this project only.
+2. In Settings, [review access](directories.md) to the directory containing your project. Open the project, choose Activity and review **Enable collection**. This gives permission to save metadata for this project only.
 3. Run your normal noninteractive command from the selected project root. Choose a single stream and append the pipe shown below. Replace the placeholder in your own terminal. Your runtime can use external services, make changes and incur costs according to its permissions and account. The observer requires no provider token.
 
 ```sh
