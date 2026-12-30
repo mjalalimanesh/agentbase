@@ -15,7 +15,7 @@ Open **Inbox** to see failures, blocked work, selected security signals and comp
 
 The [input projection](../crates/agentbase-backend/src/activity/context.rs) keeps command categories and coarse indicators. The [review rules](../crates/agentbase-backend/src/inbox/rules.rs) see no command text, file contents, paths or arguments. They cover selected sensitive filenames, credential-like input, elevation, permission commands, recursive removal and policy-file writes. A file operation can be a request, a failed attempt or a reported success. Inspect the result in each citation.
 
-Three hypotheses are evaluated independently. Sequence associations stay within one session, across at most eight positions. Missing observations, a disconnect, a new turn or a conflicting record interrupt the association. This is a bounded review aid. It cannot see task intent or distinguish all approved actions.
+Three hypotheses are evaluated independently. Sequence associations stay within one session, across at most eight positions. Missing observations, a disconnect, a new turn, a conflicting record or a change in collection permission interrupt the association. The [same checks](../crates/agentbase-backend/tests/pairing.rs) apply to investigations. A result cannot attach to two open calls with the same ID. This is a bounded review aid. It cannot see task intent or distinguish all approved actions.
 
 | Hypothesis | Evidence required | Missing evidence |
 | --- | --- | --- |

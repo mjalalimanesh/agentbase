@@ -2,13 +2,13 @@
 //! link records. Temporal proximity is never treated as evidence of causation.
 mod summary;
 mod worktrees;
-use crate::activity::{Activity, Command, Entry, Kind, Outcome, Status, Tool};
+use crate::activity::{Activity, Command, Invocations, Kind, Outcome, Status, Tool};
 use crate::comparison::{Comparison, compare};
 use crate::model::{ResourceId, SessionId, Workspace};
 use crate::registry::Runtime;
 use crate::storage::{Store, StoreError};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 pub use worktrees::{Candidate, Worktrees};
 
 #[derive(Debug, Deserialize)]
@@ -119,7 +119,7 @@ fn reconstruct(activity: &Activity, id: &SessionId) -> Result<Run, StoreError> {
         .filter(|r| r.event.session.id == *id)
         .collect::<Vec<_>>();
     rows.sort_by_key(|row| row.event.sequence);
-    let mut calls = BTreeMap::<_, Option<&Entry>>::new();
+    let mut calls = Invocations::default();
     let mut snapshots = BTreeSet::new();
     let mut steps = vec![];
     for row in rows {
@@ -127,24 +127,7 @@ fn reconstruct(activity: &Activity, id: &SessionId) -> Result<Run, StoreError> {
         if let Some(id) = row.snapshot_id {
             snapshots.insert(id);
         }
-        let mut start = None;
-        if let Some(key) = &e.invocation_id {
-            match e.kind {
-                Kind::ToolStarted => {
-                    calls
-                        .entry(key)
-                        .and_modify(|item| *item = None)
-                        .or_insert(Some(row));
-                }
-                Kind::ToolResult | Kind::FileChange => {
-                    start = calls
-                        .remove(key)
-                        .flatten()
-                        .filter(|r| r.event.tool == e.tool);
-                }
-                _ => {}
-            }
-        }
+        let start = calls.observe(row);
         let command = e
             .context
             .as_ref()

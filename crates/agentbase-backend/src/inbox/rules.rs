@@ -1,10 +1,8 @@
 //! Explicit signals are evaluated per invocation. Experimental sequences
 //! never cross sessions, missing intervals, conflicting observations or turns.
-use super::{
-    Check, Command, Entry, Family, Indicator, Issue, Kind, Outcome, ResourceId, Rule, Tool,
-};
+use super::{Check, Command, Entry, Family, Indicator, Issue, Kind, Outcome, Rule, Tool};
 use crate::{
-    activity::Status,
+    activity::{Invocations, Status, continues},
     history::Snapshot,
     settings::{Policy, ToolClass},
 };
@@ -80,51 +78,24 @@ pub(super) fn evaluate<'a>(
 ) {
     use Indicator::*;
     entries.sort_by_key(|e| e.event.sequence);
-    let mut starts = BTreeMap::<&ResourceId, &Entry>::new();
+    let mut calls = Invocations::default();
     let mut paired = BTreeMap::<i64, &Entry>::new();
-    let mut last_sequence = 0;
     for &e in &entries {
-        if e.event.sequence != last_sequence + 1
-            || e.conflict
-            || matches!(
-                e.event.kind,
-                Kind::Gap | Kind::Disconnected | Kind::TurnStarted
-            )
-        {
-            starts.clear();
-        }
-        last_sequence = e.event.sequence;
-        if e.conflict {
-            continue;
-        }
-        if let Some(id) = e.event.invocation_id.as_ref() {
-            if e.event.kind == Kind::ToolStarted {
-                starts.insert(id, e);
-            } else if matches!(e.event.kind, Kind::ToolResult | Kind::FileChange)
-                && let Some(start) = starts.remove(id)
-                && start.event.tool == e.event.tool
-            {
-                paired.insert(start.id, e);
-            }
+        if let Some(start) = calls.observe(e) {
+            paired.insert(start.id, e);
         }
     }
     let mut chain = Chain::default();
     let last = entries.last().map(|e| e.id);
     let mut origin = BTreeMap::new();
-    last_sequence = 0;
+    let mut previous = None;
     for e in entries {
         let event = &e.event;
         let sequence = event.sequence;
-        if sequence != last_sequence + 1
-            || e.conflict
-            || matches!(
-                event.kind,
-                Kind::Gap | Kind::Disconnected | Kind::TurnStarted
-            )
-        {
+        if !continues(previous, e) {
             chain = Chain::default();
         }
-        last_sequence = sequence;
+        previous = Some(e);
         let result = paired.get(&e.id).copied();
         if let Some(end) = result {
             origin.insert(end.id, e);

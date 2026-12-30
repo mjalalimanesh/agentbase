@@ -94,6 +94,9 @@ impl Adapter {
         let session = self.session.as_ref().expect("validated start").clone();
         self.sequence += 1;
         self.terminal = kind == Kind::Ended;
+        if kind == Kind::Gap {
+            self.calls.clear();
+        }
         base_event(self.source, session, kind, self.sequence, received_at)
     }
 

@@ -6,6 +6,8 @@ mod hook;
 pub(crate) mod origin;
 pub use hook::{Hook, project_hook};
 pub use origin::{Origin, observe_origin};
+mod pairing;
+pub(crate) use pairing::{Invocations, continues};
 mod state;
 mod store;
 pub use adapter::{Adapter, AdapterError};
