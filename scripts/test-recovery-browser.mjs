@@ -30,7 +30,7 @@ try {
       const start = performance.now();
       await page.goto('/projects/' + id);
       await btn('Health').click();
-      const network = main.getByRole('heading', { name: 'Network', exact: true }).locator('..');
+      const network = main.getByRole('group', { name: 'Network', exact: true });
       await network.getByText(/Workspace · disabled/).waitFor();
       await show(/workspace-write \(shared project\)/);
       const found = performance.now();
