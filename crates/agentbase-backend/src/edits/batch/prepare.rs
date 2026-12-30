@@ -245,12 +245,40 @@ pub(super) fn plan(home: &Path, project: &Project, request: &Request) -> Result<
         identities,
         &sources.claude.sources,
         &sources.codex.sources,
-        hooks.sources,
+        &hooks.sources,
     ))
     .map_err(|_| EditError::Io)?;
     let token = project.workspace.resource("changes/v1").revision(&body);
+    // A restored switch can expose the same local handlers as a new setting.
+    let enables = |runtime| {
+        files
+            .iter()
+            .flat_map(|f| &f.changes)
+            .any(|delta| match delta {
+                Delta::Setting {
+                    key: Key::DisableAllHooks,
+                    after,
+                    ..
+                } => runtime == crate::registry::Runtime::ClaudeCode && *after != Some(true),
+                Delta::Codex {
+                    key: codex::Field::Hooks,
+                    after: codex::Value::Enabled,
+                    ..
+                } => runtime == crate::registry::Runtime::Codex,
+                _ => false,
+            })
+    };
+    let enabling = hooks
+        .sources
+        .into_iter()
+        .filter(|s| enables(s.runtime) && s.status != Status::Missing)
+        .collect();
+    let inline_hooks = enables(crate::registry::Runtime::Codex)
+        && sources.codex.sources.iter().any(|s| s.inline_hooks);
     Ok(Plan {
         preview: Preview {
+            enabling,
+            inline_hooks,
             token,
             files,
             skipped,

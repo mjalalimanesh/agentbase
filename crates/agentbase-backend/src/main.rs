@@ -16,6 +16,7 @@ use agentbase_backend::{
 use agentbase_backend::{
     edits::{self, Edit, EditError, batch},
     model::RevisionId,
+    profiles,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -64,6 +65,14 @@ enum Operation {
         token: RevisionId,
     },
     #[cfg(target_os = "linux")]
+    ProfileQuery {
+        query: profiles::Query,
+    },
+    #[cfg(target_os = "linux")]
+    ProfileWrite {
+        operation: profiles::Write,
+    },
+    #[cfg(target_os = "linux")]
     ChangeSets {},
     #[cfg(target_os = "linux")]
     PreviewChanges {
@@ -110,6 +119,9 @@ enum Error {
     #[cfg(target_os = "linux")]
     #[error(transparent)]
     Edit(#[from] EditError),
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
+    Profile(#[from] profiles::Error),
     #[error(transparent)]
     Local(#[from] LocalError),
     #[error(transparent)]
@@ -121,6 +133,8 @@ enum Error {
 impl Error {
     fn response(&self) -> Value {
         let code = match self {
+            #[cfg(target_os = "linux")]
+            Error::Profile(error) => error.status(),
             #[cfg(target_os = "linux")]
             Error::Edit(EditError::UnsafePath) => 403,
             #[cfg(target_os = "linux")]
@@ -169,6 +183,7 @@ fn handle(request: Request) -> Result<Value, Error> {
             "enabled": true,
             "inventory": inventory::scan(&root)?,
             "historySupported": cfg!(unix),
+            "profilesSupported": cfg!(target_os = "linux"),
         }));
     }
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
@@ -203,6 +218,12 @@ fn handle(request: Request) -> Result<Value, Error> {
         #[cfg(target_os = "linux")]
         Operation::ApplyEdit { edit, token } => {
             return Ok(json!(edits::apply(&home, &root, &edit, &token)?));
+        }
+        #[cfg(target_os = "linux")]
+        Operation::ProfileQuery { query } => return Ok(profiles::query(&home, &root, query)?),
+        #[cfg(target_os = "linux")]
+        Operation::ProfileWrite { operation } => {
+            return Ok(profiles::write(&home, &root, operation)?);
         }
         #[cfg(target_os = "linux")]
         Operation::ChangeSets {} => return Ok(json!(batch::list(&home, &root)?)),

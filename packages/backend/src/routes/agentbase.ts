@@ -56,6 +56,17 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     }
     return run(req, reply, { type: "applyEdit", edit, token });
   });
+  app.get(path + "/profiles", async (req: ProjectRequest, reply) =>
+    run(req, reply, { type: "profileQuery", query: { action: "index" } }));
+  app.post(path + "/profiles/query", async (req: ProjectRequest, reply) =>
+    run(req, reply, { type: "profileQuery", query: req.body }));
+  app.post(path + "/profiles/write", async (req: ProjectRequest, reply) => {
+    const { operation, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true || !operation || typeof operation !== "object") {
+      return reply.code(400).send({ error: "Confirm the reviewed profile operation" });
+    }
+    return run(req, reply, { type: "profileWrite", operation });
+  });
   app.get(path + "/changes", async (req: ProjectRequest, reply) => run(req, reply, { type: "changeSets" }));
   app.post(path + "/changes/preview", async (req: ProjectRequest, reply) => {
     return run(req, reply, { type: "previewChanges", request: req.body });

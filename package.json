@@ -20,7 +20,7 @@
     "prebuild": "node scripts/sync-versions.mjs",
     "dev": "node scripts/develop.mjs",
     "verify": "npm run verify:rust && npm run verify:app && npm run verify:parity && node scripts/check-docs.mjs",
-    "verify:parity": "cargo build --workspace --locked && node scripts/test-inventory.mjs --rust && node scripts/test-settings.mjs && node scripts/test-agentbase.mjs && node scripts/test-edits.mjs && node scripts/test-activity.mjs && node scripts/test-mcp.mjs && node scripts/test-context.mjs && node scripts/test-changes.mjs",
+    "verify:parity": "cargo build --workspace --locked && node scripts/test-inventory.mjs --rust && node scripts/test-settings.mjs && node scripts/test-agentbase.mjs && node scripts/test-edits.mjs && node scripts/test-activity.mjs && node scripts/test-mcp.mjs && node scripts/test-context.mjs && node scripts/test-changes.mjs && node scripts/test-profiles.mjs",
     "verify:browser": "node scripts/test-browser.mjs && node scripts/test-project-browser.mjs && node scripts/test-activity-browser.mjs && node scripts/test-mcp-browser.mjs && node scripts/test-investigation-browser.mjs && node scripts/test-context-browser.mjs && node scripts/test-recovery-browser.mjs && node scripts/test-changes-browser.mjs && node scripts/test-layers-browser.mjs",
     "verify:rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked",
     "verify:app": "npm --prefix packages/backend run typecheck && npm --prefix packages/frontend run typecheck && npm run build && node scripts/test-harnesses.mjs && node scripts/test-inventory.mjs && node scripts/test-contracts.mjs",

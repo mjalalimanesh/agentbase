@@ -362,3 +362,98 @@ fn reserve_recovery_slots_and_enforce_explicit_retention() {
     assert_eq!(restored.outcome, Outcome::Applied);
     assert_eq!(list(home, &project).unwrap().records.len(), 17);
 }
+
+#[test]
+fn partially_applied_profile_preserves_prior_files_and_assignment() {
+    use crate::profiles::{
+        library::{self, Draft},
+        sync::{self, Selection},
+    };
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path();
+    let (project, paths, _) = setup(home);
+    let mut db = library::open(home, true).unwrap();
+    let tx = db.transaction().unwrap();
+    let draft = Draft {
+        base: None,
+        document: json!({
+            "schema":1,"name":"Fixture","origin":null,"items":[
+                {"slot":"hooks","requires":[],"spec":{"kind":"hooks","enabled":false}},
+                {"slot":"search","requires":[],"spec":{"kind":"codex","key":"web_search","value":"cached"}},
+                {"slot":"duration","requires":[],"spec":{"kind":"claude","layer":"local","key":"showTurnDuration","desired":"on"}}
+            ]
+        }).to_string()
+    };
+    let review = library::review(&tx, &project, &draft).unwrap();
+    let version = library::save(&tx, &project, &draft, &review.token)
+        .unwrap()
+        .version;
+    let mut selection: Selection = serde_json::from_value(json!({
+        "version":version,"targets":["codex","claude-code"],"choices":[]
+    }))
+    .unwrap();
+    let first = sync::preview(&tx, home, &project, &selection).unwrap();
+    let prior = sync::assign(&tx, home, &project, &selection, &first.token, false)
+        .unwrap()
+        .assignment
+        .unwrap();
+    selection.choices = first
+        .rows
+        .into_iter()
+        .filter(|r| r.blocked)
+        .map(|r| sync::Choice {
+            slot: r.slot,
+            target: r.target,
+            decision: sync::Decision::Replace {},
+        })
+        .collect();
+    let review = sync::preview(&tx, home, &project, &selection).unwrap();
+    let result = sync::assign_with(
+        &tx,
+        home,
+        &project,
+        &selection,
+        &review.token,
+        true,
+        |request, token| {
+            execute(
+                home,
+                &project,
+                request,
+                token,
+                Some(version.revision.clone()),
+                |step, index| {
+                    if step == Step::AfterWrite && index == 1 {
+                        Err(EditError::Io)
+                    } else {
+                        Ok(())
+                    }
+                },
+            )
+        },
+    )
+    .unwrap();
+    assert_eq!(result.files.unwrap().outcome, Outcome::RolledBack);
+    assert_eq!(result.assignment.unwrap().stamp, prior.stamp);
+    tx.commit().unwrap();
+    drop(db);
+    let db = library::open(home, false).unwrap();
+    assert_eq!(
+        sync::assignment(&db, &project, &version.profile)
+            .unwrap()
+            .unwrap()
+            .stamp,
+        prior.stamp
+    );
+    let events = sync::runs(&db, &project, &version.profile).unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&events[0]).unwrap()["action"],
+        "failed"
+    );
+    assert_eq!(contents(&paths), [SHARED, LOCAL, CODEX]);
+    let journal = list(home, &project).unwrap();
+    assert_eq!(journal.records[0].profile, Some(version.revision));
+}

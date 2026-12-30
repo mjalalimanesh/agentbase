@@ -36,6 +36,9 @@ pub enum Auth {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Server {
+    #[cfg(target_os = "linux")]
+    #[serde(skip)]
+    pub(crate) declaration: crate::model::DigestId,
     pub id: ResourceId,
     pub revision: RevisionId,
     pub position: usize,
@@ -216,6 +219,8 @@ impl Source {
             .workspace
             .resource(&format!("mcp/v1/{:?}/{name}", self.runtime));
         let mut server = Server {
+            #[cfg(target_os = "linux")]
+            declaration: crate::model::DigestId::derive(&[b"mcp-declaration/v1", &bytes]),
             revision: id.revision(&bytes),
             id,
             position: self.servers.len() + 1,

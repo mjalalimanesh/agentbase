@@ -123,6 +123,9 @@ impl Trigger {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hook {
+    #[cfg(target_os = "linux")]
+    #[serde(skip)]
+    pub(crate) declaration: crate::model::DigestId,
     pub id: ResourceId,
     pub revision: RevisionId,
     #[serde(skip)]
@@ -247,6 +250,13 @@ fn collect(source: &mut Source, project: &Project, body: &str) -> Result<(), Syn
                     && item.get("shell").is_none()
                     && item.get("args").is_none();
                 source.hooks.push(Hook {
+                    #[cfg(target_os = "linux")]
+                    declaration: crate::model::DigestId::derive(&[
+                        b"hook-declaration/v1",
+                        name.as_bytes(),
+                        &serde_json::to_vec(&fields).expect("source fragments"),
+                        &body.as_bytes()[raw.start()..raw.end()],
+                    ]),
                     group_revision: group_revision.clone(),
                     id,
                     revision,

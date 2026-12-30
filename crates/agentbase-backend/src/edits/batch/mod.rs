@@ -141,6 +141,8 @@ pub struct Preview {
     pub token: RevisionId,
     pub files: Vec<FileChange>,
     pub skipped: Vec<Skipped>,
+    pub enabling: Vec<crate::hooks::Source>,
+    pub inline_hooks: bool,
 }
 
 #[derive(Serialize)]
@@ -215,6 +217,23 @@ pub fn apply(
     token: &RevisionId,
 ) -> Result<Report, EditError> {
     execute(home, project, request, token, None, |_, _| Ok(()))
+}
+
+pub(crate) fn apply_profile(
+    home: &Path,
+    project: &Project,
+    request: &Request,
+    token: &RevisionId,
+    profile: &DigestId,
+) -> Result<Report, EditError> {
+    execute(
+        home,
+        project,
+        request,
+        token,
+        Some(profile.clone()),
+        |_, _| Ok(()),
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

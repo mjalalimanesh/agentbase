@@ -25,6 +25,8 @@ export type ProjectOperation =
   | { type: "applyEdit"; edit: unknown; token: string }
   | { type: "deleteBackup" | "deleteChanges"; id: string }
   | { type: "changeSets" }
+  | { type: "profileQuery"; query: unknown }
+  | { type: "profileWrite"; operation: unknown }
   | { type: "previewChanges"; request: unknown }
   | { type: "applyChanges"; request: unknown; token: string }
   | { type: "compare"; from: number; to?: number }

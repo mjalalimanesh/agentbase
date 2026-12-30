@@ -112,6 +112,20 @@ fn prepare_database(_: &Path) -> Result<(), StoreError> {
     Err(StoreError::Unsupported)
 }
 
+pub(crate) fn private_database(path: &Path) -> Result<Connection, StoreError> {
+    prepare_database(path)?;
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    conn.busy_timeout(Duration::from_secs(2))?;
+    conn.execute_batch(
+        "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;
+                            PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY;",
+    )?;
+    Ok(conn)
+}
+
 pub struct Store {
     pub(crate) conn: Connection,
     pub(crate) workspace: Workspace,
@@ -138,16 +152,7 @@ impl Store {
             ],
         )?;
         let path = dir.join("history.sqlite3");
-        prepare_database(&path)?;
-        let mut conn = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
-        conn.busy_timeout(Duration::from_secs(2))?;
-        conn.execute_batch(
-            "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;
-                            PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY;",
-        )?;
+        let mut conn = private_database(&path)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         let migrations = [

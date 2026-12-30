@@ -17,6 +17,8 @@ mod json_file;
 pub mod layers;
 pub mod local;
 pub mod model;
+#[cfg(target_os = "linux")]
+pub mod profiles;
 pub mod registry;
 #[cfg(target_os = "linux")]
 mod replacement;

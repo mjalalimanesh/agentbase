@@ -102,7 +102,8 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 ### 2.1 Profiles
 
-- [ ] **2.11** Define a versioned profile manifest for user-selected skills, instructions, hooks, MCP declarations and settings. Include source revisions, dependencies and local bindings.
+- [x] **2.11** Define a versioned profile manifest for user-selected skills, instructions, hooks, MCP declarations and settings. Include source revisions, dependencies and local bindings.
+  - [Schema 1](profiles.md) and [round-trip tests](../crates/agentbase-backend/tests/profiles.rs) cover five resource families, typed settings and dependency checks. [Local assignments](../crates/agentbase-backend/src/profiles/sync/tracking.rs) store bindings outside the shared manifest.
 - [ ] **2.12** Create, name, edit and assign profiles to projects and agents. Support per-target overrides and an empty profile built from scratch.
 - [ ] **2.13** Produce a per-target compatibility report. Explain unsupported features, missing dependencies, path mappings and permission expansions before application.
 
@@ -110,12 +111,14 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 - [ ] **2.21** Compare desired and actual resources, including edits made outside AgentBase. Show adds, changes, removals, conflicts and shared consumers.
 - [ ] **2.22** Resolve each conflict with keep, replace, map or skip. Preview a dry run with no writes, network access or executable activation.
-- [ ] **2.23** Apply approved changes with revision checks and recovery. Verify an unchanged second application has an empty diff. Simulate partial failure and restore the prior version.
+- [x] **2.23** Apply approved changes with revision checks and recovery. Verify an unchanged second application has an empty diff. Simulate partial failure and restore the prior version.
+  - The [two-home exercise](../scripts/test-profiles.mjs) verifies stale confirmation refusal, three-file synchronization and an empty second application. The [injected failure test](../crates/agentbase-backend/src/edits/batch/tests.rs) restores all files and the prior assignment after a second-file failure.
 - [ ] **2.24** Track profile revisions and drift over time. Let users compare versions and revert a selected assignment without undoing unrelated local edits.
 
 ### 2.3 Sharing and portability
 
-- [ ] **2.31** Export deterministic, Git-friendly manifests. Test round trips and reject embedded credentials, private history, unsafe paths and unsupported schema versions.
+- [x] **2.31** Export deterministic, Git-friendly manifests. Test round trips and reject embedded credentials, private history, unsafe paths and unsupported schema versions.
+  - [Manifest tests](../crates/agentbase-backend/tests/profiles.rs) cover stable ordering, round trips, unknown keys, unsafe names, credential patterns and invalid schemas. The HTTP test checks the document for private fixture material. Review labels before sharing.
 - [ ] **2.32** Import on a clean machine or isolated second home. Resolve machine-specific bindings, explain unmapped resources and review executable content before enabling it.
 - [ ] **2.33** Support team and community collections with origin, revision pinning, trust review and explicit update previews. Test a changed upstream dependency.
 - [ ] **Exit 2** Reproduce a profile across two environments and a compatible second agent. Verify exceptions, repeatability, rollback and absence of secrets in the shared files.

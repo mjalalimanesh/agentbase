@@ -37,7 +37,6 @@ macro_rules! identity {
         }
 
         impl $name {
-            #[allow(dead_code)]
             pub(crate) fn derive(parts: &[&[u8]]) -> Self {
                 Self(fingerprint($domain, parts))
             }
