@@ -23,11 +23,9 @@ Intentional differences from the TypeScript scanner follow.
 
 ## Running the preview
 
-Run `npm run dev` with a stable Rust toolchain and installed npm dependencies. The [development launcher](../scripts/develop.mjs) builds and selects the worker. Rebuild with `cargo build --workspace --locked` after Rust changes. A trusted absolute AGENTBASE_BIN overrides the automatic build. The standalone CLI never searches inspected projects for a worker. To start that CLI with AgentBase enabled after a build on Linux, use the following command.
+Run `npm run dev` with stable Rust and installed npm dependencies for Vite and Fastify. Use `npm start` to build the production UI, server and worker and serve them together. After building, `npm run preview` starts the same app without rebuilding. Use it only for trusted, current builds.
 
-```sh
-AGENTBASE_BIN="$PWD/target/debug/agentbase-backend" npm run start
-```
+Both [development](../scripts/develop.mjs) and [production](../scripts/start.mjs) launchers [select the worker](../scripts/lib/source-worker.mjs) from the source checkout. They honor CARGO_TARGET_DIR. A trusted absolute AGENTBASE_BIN overrides the automatic build. Rebuild with `cargo build --workspace --locked` after Rust changes. The standalone CLI never searches inspected projects for a worker.
 
 See [activity setup](activity.md) for the explicit stdin reader. The published npm package is unchanged.
 
@@ -48,7 +46,7 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | GET /context | Read [instructions, memory metadata and bundle evidence](context.md), including existing private pins. |
 | POST /context/pins | Confirm one reviewed digest change or removal with the resource ID and previous pin. |
 | GET /hooks | Read selected [hook declarations](hooks.md) and check project script targets. |
-| GET /settings/layers | Inspect [OpenCode, Gemini CLI and Pi settings](settings.md#additional-read-only-integrations) and report other unsupported integrations. |
+| GET /settings/layers | Inspect the [sixteen additional read-only integrations](settings.md#additional-read-only-integrations) including source-only evidence. |
 | GET /settings/codex | Read user and root project [Codex settings](settings.md#codex-toml). |
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | POST /settings/preview | Preview a typed project edit or restore. Never send a path. |

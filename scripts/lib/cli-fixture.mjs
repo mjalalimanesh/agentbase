@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const entrypoint = fileURLToPath(new URL('../../packages/backend/dist/index.js', import.meta.url));
 const mocks = new URL('./mock-external.mjs', import.meta.url).href;
 
-export async function withCli({ env, root, home }, run, options = {}) {
+export async function withCli({ env, root, home }, run, options = {}, launch = [entrypoint]) {
   const listener = createServer();
   listener.listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -18,7 +18,7 @@ export async function withCli({ env, root, home }, run, options = {}) {
   await new Promise(resolve => listener.close(resolve));
   const base = 'http://127.0.0.1:' + port;
   // Deliberately exclude parent credentials, real CLI paths and startup output.
-  const child = spawn(process.execPath, ['--import', mocks, entrypoint], {
+  const child = spawn(process.execPath, ['--import', mocks, ...launch], {
     cwd: root, stdio: 'ignore',
     env: {
       ...env, ...options, PATH: root, HOST: '127.0.0.1', PORT: String(port),

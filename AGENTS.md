@@ -58,4 +58,4 @@ npm run build
 node scripts/test-harnesses.mjs
 ```
 
-Run `npm run dev` to build and select the Rust worker and start Vite and Fastify. Rebuild after Rust changes. The worker listens on private pipes. The inherited `npm run start` runs the standalone CLI and needs AGENTBASE_BIN for the new views. For UI changes, verify the affected workflow in the browser, including empty, loading, error and unknown states. For documentation changes, check relative links, checklist IDs and alignment between current behavior and planned features.
+Run `npm run dev` to build and select the Rust worker and start Vite and Fastify. Rebuild after Rust changes. The worker listens on private pipes. `npm start` builds the app and worker together. `npm run preview` serves the existing builds. A trusted absolute AGENTBASE_BIN overrides automatic worker selection. For UI changes, verify the affected workflow in the browser, including empty, loading, error and unknown states. For documentation changes, check relative links, checklist IDs and alignment between current behavior and planned features.
