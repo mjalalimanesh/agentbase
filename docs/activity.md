@@ -1,6 +1,6 @@
 # Local activity and timelines
 
-AgentBase only reads streams that you connect. It does not monitor processes, attach to interactive sessions, start agents or send runtime events over a network. You can use configuration features with collection off. Linux was tested with Codex CLI 0.180.0 and Claude Code 2.1.358 under [controlled conditions](runtime-experiment.md).
+AgentBase only reads sources that you connect. It never scans a process list, attaches to terminals, starts agents or sends runtime events over a network. You can use configuration features with collection off. Linux was tested with Codex CLI 0.180.0 and Claude Code 2.1.358 under [controlled conditions](runtime-experiment.md).
 
 ## Connect one session
 
@@ -29,3 +29,44 @@ The latest saved snapshot **at receipt time** is attached to each new event when
 The project view checks every 2.5 seconds while enabled. Home checks every 5 seconds and displays up to 20 recent sessions per project. Counts cover all retained sessions. A receipt older than one minute is insufficient to call an unfinished session running. Errors, incomplete streams and conflicting sequences stay visible. Refreshing does not restore missing evidence. The dashboard cannot infer quiet or idle behavior from silence.
 
 The [private SQLite database](rust-backend.md#local-storage-decision) retains at most 2,048 events per workspace and seven days of event metadata, whichever limit applies first. Cleanup runs on activity read and append. No always-on collector or cleanup process runs. Manual deletion leaves external backups untouched. The UI uses authenticated localhost requests. No raw runtime ingestion endpoint is exposed. [API tests](../scripts/test-activity.mjs), [browser tests](../scripts/test-activity-browser.mjs) and [storage tests](../crates/agentbase-backend/tests/activity.rs) cover consent, redaction, retention, restart, partial replay, concurrent permission changes, deletion and unavailable services.
+
+## Optional session context
+
+Choose **Add session context** in an enabled project and review **Allow context**. This permits the following optional inputs. Ordinary readers still collect only the original projection. Changing either consent setting stops existing readers at the next write. Turning off collection clears both grants. The same review, deletion and retention limits apply to the extra metadata.
+
+- Append `--checkout` to a stream reader for a start-time observation of the selected checkout. An observed branch is a workspace-scoped fingerprint of a supported local `refs/heads` name. Detached, invalid, non-ASCII and unsupported names stay unknown. Neither the actual name nor the commit is stored. Git is never executed.
+- A [linked worktree](https://git-scm.com/docs/git-worktree) needs a regular `.git` pointer to a direct sibling's private worktree directory, plus an exact reverse `gitdir` pointer under the same trusted parent. Relative pointers, symlinks, other layouts and inaccessible sources yield no linked checkout. This evidence is attached to the start. It leaves project storage and permissions independent.
+- On Linux use `--source-pid PID` to add a check of one selected writer and the checkout. The process must belong to this user, have the same project directory, and hold the same anonymous pipe open for writing on stdout. The [observer](../crates/agentbase-backend/src/activity/origin.rs) checks the match twice around the checkout observation. An exited process, a forwarded stream, a socket or restricted procfs access can leave the match unresolved.
+- Environment fingerprints cover the current boot and the [mount and PID namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html). The process fingerprint includes the environment, PID and [process start ticks](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html). No environment variables, raw identifiers, executable names or command lines are retained. A matching pipe holder could be a wrapper or one of multiple writers. These checks cannot authenticate event authorship, agent installation or delegation.
+
+For example, in Bash a developer can select the external process directly. Use an absolute trusted executable in the process substitution. Replace the task first.
+
+```bash
+exec {events}< <(exec codex exec --json 'YOUR TASK')
+writer=$!
+"$AGENTBASE_BIN" observe codex --metadata-only --source-pid "$writer" <&"$events"
+exec {events}<&-
+wait "$writer"
+```
+
+The observer records the first accepted start, independent of later replays. Search the project timeline using a displayed ID prefix to compare sessions. Match branches only within the same workspace. A checkout observed in the reader's directory cannot by itself establish the writer's location.
+
+## Claude Code hook input
+
+The [Claude Code hook reference](https://code.claude.com/docs/en/hooks) describes command handlers and the sensitive fields delivered on stdin. Review the executable path and the events you want to share. After granting additional context, configure only those events manually in your own Claude Code settings. For each command handler, supply an absolute, trusted binary path with the following arguments. Do not copy an unreviewed command from a project or add a second reader to the same handler.
+
+```text
+/absolute/path/agentbase-backend observe claude-hook --metadata-only
+```
+
+AgentBase installs nothing. A handler runs once for each delivery and can add latency. This one emits no output or permission decisions. A refusal returns 1, avoiding a blocking hook response. The selected root must be the process working directory and exactly match the hook's `cwd`. The [projection](../crates/agentbase-backend/src/activity/hook.rs) ignores transcript paths and all message bodies. Hooks can receive sensitive inputs even when a handler refuses to save anything. Remove the handlers to stop the runtime calling them.
+
+| Events to select | What appears |
+| --- | --- |
+| SessionStart, UserPromptSubmit | Session and turn starts |
+| Notification | Explicit idle_prompt means idle. A permission prompt or elicitation dialog means waiting. Other types are ignored. |
+| SubagentStart, SubagentStop | A separate timeline scoped by the reported session and agent IDs. A link needs both starts. An internal helper can also generate these events. |
+| PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied | Selected call, result, failure or explicit denial associated with a tool-use ID. The result can include a duration. |
+| StopFailure, SessionEnd | A runtime error or a session end. An exit or subagent stop alone gives no task outcome. |
+
+Hooks have their own [exercise and limits](runtime-experiment.md#hook-experiment). Hook and pipe records use separate timelines even if a native ID matches. Avoid dual collection for the same run when counting activity. Hook deliveries are ordered by local database receipt. There is no reliable provider sequence for deduplication. Retried deliveries may appear twice. A containing session link requires retained starts in the same workspace and source. It describes a runtime-reported relationship. It cannot show who assigned a task, the content, or proof of a direct call at every level. Process ancestry and timing never establish that link.

@@ -115,6 +115,8 @@ enum Operation {
     },
     ActivityConsent {
         enabled: bool,
+        #[serde(default)]
+        connections: bool,
     },
     PurgeActivity {
         through: i64,
@@ -308,7 +310,10 @@ fn handle(request: Request) -> Result<Value, Error> {
             )?))
         }
         Operation::Investigate { selection } => Ok(json!(store.investigate(&selection, now)?)),
-        Operation::ActivityConsent { enabled } => Ok(json!(store.set_activity_consent(enabled)?)),
+        Operation::ActivityConsent {
+            enabled,
+            connections,
+        } => Ok(json!(store.set_collection(enabled, connections)?)),
         Operation::PurgeActivity { through } if through > 0 => {
             Ok(json!({ "deleted":store.purge_activity(through)? }))
         }
@@ -339,6 +344,10 @@ fn main() {
         .collect();
     if !args.is_empty() {
         if let Err(message) = observe::run(&args) {
+            // A hook must never return a blocking exit code or emit decisions.
+            if args.get(1).is_some_and(|s| s == "claude-hook") {
+                std::process::exit(1);
+            }
             eprintln!("{message}");
             std::process::exit(2);
         }

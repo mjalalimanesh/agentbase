@@ -22,8 +22,19 @@ export interface Session {
   workspace: Inventory["workspace"];
 }
 
+export type ActivitySource = "claudeStreamJson" | "codexJson" | "claudeHook";
+export const sourceName: Record<ActivitySource, string> = {
+  claudeStreamJson: "Claude stream JSON", codexJson: "Codex JSON", claudeHook: "Claude Code hook",
+};
 export interface SessionState {
   session: Session;
+  source: ActivitySource;
+  hasStart: boolean;
+  origin: null | {
+    worktreeId: string | null;
+    branch: string | null;
+    process: null | { id: string; environment: string };
+  };
   status: State;
   lastAt: number;
   events: number;
@@ -42,7 +53,7 @@ export interface ActivityEntry {
   event: {
     version: 1;
     session: Session;
-    source: "claudeStreamJson" | "codexJson";
+    source: ActivitySource;
     sourceId: string;
     sequence: number;
     receivedAt: number;
@@ -64,7 +75,7 @@ export interface ActivityEntry {
 
 export interface Activity {
   observedAt: number;
-  consent: { enabled: boolean };
+  consent: { enabled: boolean; connections: boolean };
   sessions: SessionState[];
   entries: ActivityEntry[];
 }

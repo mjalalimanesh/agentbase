@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { GitCompareArrows } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { commandLabel, kindName, timeText, type ActivityEntry, type SessionState } from "@/lib/activity";
+import { commandLabel, kindName, sourceName, timeText, type ActivityEntry, type SessionState } from "@/lib/activity";
+import { SessionContext } from "@/components/activity/SessionContext";
 import { SessionBadge } from "@/components/activity/SessionRow";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ function EventRow({ item, id, focused }: { item: ActivityEntry; id: string; focu
             {e.durationMs != null && " · " + e.durationMs.toLocaleString() + " ms"}</span>
         </summary>
         <div className="space-y-1.5 text-xs text-ink-muted border-l-2 border-line pl-3 mt-3 [overflow-wrap:anywhere]">
-          <p>Evidence <code>{e.evidence.slice(0, 16)}</code> · {e.source === "codexJson" ? "Codex JSON" : "Claude stream JSON"}</p>
+          <p>Evidence <code>{e.evidence.slice(0, 16)}</code> · {sourceName[e.source]}</p>
           <p>Source time {e.sourceAt == null ? "unknown" : timeText(e.sourceAt)}</p>
           {failed && !item.conflict && <Link className="inline-block text-accent underline"
             to={"?view=activity&session=" + e.session.id + "&investigate=1&focus=" + e.evidence}>Investigate this step</Link>}
@@ -53,13 +54,15 @@ function EventRow({ item, id, focused }: { item: ActivityEntry; id: string; focu
   );
 }
 
-export function Timeline({ id, session, entries }: { id: string; session: SessionState; entries: ActivityEntry[] }) {
+export function Timeline({ id, session, entries, sessions, resetFilters }: {
+  id: string; session: SessionState; entries: ActivityEntry[]; sessions: SessionState[]; resetFilters: () => void;
+}) {
   const [limit, setLimit] = useState(50);
   const [params] = useSearchParams();
   const eventId = params.get("event");
   const focused = entries.findIndex(e => e.event.evidence === eventId);
   const shown = Math.max(limit, focused + 1);
-  const { workspace, id: sessionId } = session.session;
+  const { id: sessionId } = session.session;
   return (
     <section aria-label="Timeline" className="space-y-4">
       <div className="flex items-center flex-wrap gap-2">
@@ -71,9 +74,7 @@ export function Timeline({ id, session, entries }: { id: string; session: Sessio
             <GitCompareArrows size={15} /> What changed?
           </Link>}
       </div>
-      <p className="text-xs text-ink-muted">
-        Last evidence {timeText(session.lastAt)} · {workspace.worktreeId ? "Worktree #" + workspace.worktreeId.slice(0, 10) : "Worktree unknown"}
-      </p>
+      <SessionContext current={session} sessions={sessions} resetFilters={resetFilters} />
       {(session.stale || session.gaps > 0 || session.disconnected || session.conflict) && (
         <div className="border-l-2 border-warning pl-3 text-sm text-ink-muted">
           {session.stale && <p>No fresh evidence for this unfinished session.</p>}

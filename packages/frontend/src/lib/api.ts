@@ -90,9 +90,9 @@ export const api = {
     request<Investigation>(projectEndpoint(project, "activity/investigate"), {
       method: "POST", body: JSON.stringify({ subject, baseline, focus }),
     }),
-  activityConsent: (project: string, enabled: boolean) =>
-    request<{ enabled: boolean }>(projectEndpoint(project, "activity/consent"), {
-      method: "POST", body: JSON.stringify({ enabled, confirm: true }),
+  activityConsent: (project: string, enabled: boolean, connections = false) =>
+    request<Activity["consent"]>(projectEndpoint(project, "activity/consent"), {
+      method: "POST", body: JSON.stringify({ enabled, connections, confirm: true }),
     }),
   deleteActivity: (project: string, through: number) =>
     request<{ deleted: number }>(projectEndpoint(project, "activity"), {

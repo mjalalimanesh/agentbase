@@ -104,7 +104,27 @@ class Provider(BaseHTTPRequestHandler):
         ]
 
 
-def probe(runtime, fail, name):
+def worker(env, cwd, operation):
+    request = {"version": 1, "action": "project", "project": str(cwd),
+               "parent": str(cwd.parent), "operation": operation}
+    data = subprocess.run(["agentbase-backend"], env=env, cwd=cwd, check=True, timeout=5,
+                          input=json.dumps(request).encode(), capture_output=True)
+    return json.loads(data.stdout)["data"]
+
+
+def install_fixture(env, cwd):
+    # Solely for this isolated synthetic CLI. No imported code, user settings or remote tools.
+    private = Path(env["HOME"], ".skillhub")
+    private.mkdir(mode=0o700)
+    (private / "trusted-dirs.json").write_text(json.dumps([str(cwd.parent)]))
+    worker(env, cwd, {"type": "activityConsent", "enabled": True, "connections": True})
+    names = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
+             "PostToolUseFailure", "SessionEnd", "StopFailure", "SubagentStart", "SubagentStop"]
+    handler = {"type": "command", "command": "/tools/agentbase-backend observe claude-hook --metadata-only"}
+    return json.dumps({"hooks": {name: [{"hooks": [handler]}] for name in names}})
+
+
+def probe(runtime, fail, name, hooks=False):
     home, cwd = Path("/work", name, "home"), Path("/work", name, "project")
     home.mkdir(parents=True, exist_ok=True)
     assert (cwd / ".git").is_file()
@@ -142,6 +162,9 @@ stream_max_retries = 0
             cmd = ["claude", "--bare", "--no-session-persistence", "--strict-mcp-config", "--tools", "Read", "--allowedTools", "Read",
                    "--model", "claude-sonnet-4-6", "--output-format", "stream-json", "--verbose",
                    "--system-prompt", "Offline protocol test", "-p", "Synthetic protocol check"]
+        if hooks:
+            cmd.remove("--bare")
+            cmd += ["--settings", install_fixture(env, cwd)]
         try:
             proc = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   stdin=subprocess.DEVNULL, timeout=18, check=False)
@@ -150,6 +173,11 @@ stream_max_retries = 0
         rows = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
         if proc.returncode != int(fail) or server.requests == 0:
             raise RuntimeError("Unexpected CLI outcome or offline provider not used")
+        if hooks:
+            activity = worker(env, cwd, {"type": "activity"})
+            return [{"kind": r["event"]["kind"], "outcome": r["event"]["outcome"],
+                     "tool": r["event"]["tool"], "child": r["event"]["session"]["parentId"] is not None}
+                    for r in reversed(activity["entries"])]
         records, native_id = redact(runtime, name, rows)
         return dict(runtime=runtime, case=name, exit=proc.returncode, records=records), native_id
 
@@ -217,6 +245,22 @@ Path("/work/home").mkdir()
 git("init", "-q", "-b", "main")
 git("-c", "user.name=Offline", "-c", "user.email=fixture@example.invalid",
     "commit", "--allow-empty", "-qm", "Fixture")
+if Path("/tools/agentbase-backend").exists():
+    result = {}
+    for label in ("ok", "fail"):
+        git("worktree", "add", "-q", "-b", label, f"/work/{label}/project")
+        result[label] = probe("claude", label == "fail", label, hooks=True)
+    for label, entries in result.items():
+        expected = ["started", "turnStarted", "toolStarted", "toolResult"]
+        if label == "fail":
+            expected.append("error")
+        expected.append("ended")
+        assert [e["kind"] for e in entries] == expected
+        assert entries[3]["outcome"] == ("failed" if label == "fail" else "succeeded")
+        assert entries[3]["tool"] == "read" and entries[-1]["outcome"] == "unknown"
+    print(json.dumps(result, indent=2))
+    raise SystemExit(0)
+
 versions = {}
 cases = []
 for client in ("codex", "claude"):

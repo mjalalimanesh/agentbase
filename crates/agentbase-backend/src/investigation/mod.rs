@@ -166,6 +166,13 @@ fn reconstruct(activity: &Activity, id: &SessionId) -> Result<Run, StoreError> {
     // Caller-supplied parent observations must resolve in this same workspace.
     // Ignore cyclic and conflicting links. CLI streams alone supply no parents.
     let valid_link = |child: &SessionId, parent: &SessionId| -> bool {
+        if !activity.sessions.iter().any(|s| {
+            s.session.id == *child
+                && !s.conflict
+                && (s.source != crate::activity::Source::ClaudeHook || s.has_start)
+        }) {
+            return false;
+        }
         let mut visited = BTreeSet::from([child.clone()]);
         let mut next = Some(parent);
         while let Some(current) = next {
@@ -175,7 +182,7 @@ fn reconstruct(activity: &Activity, id: &SessionId) -> Result<Run, StoreError> {
             let Some(matched) = activity
                 .sessions
                 .iter()
-                .find(|s| s.session.id == *current && !s.conflict)
+                .find(|s| s.session.id == *current && !s.conflict && s.has_start)
             else {
                 return false;
             };

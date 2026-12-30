@@ -60,6 +60,7 @@ pub struct Integration {
     pub write: &'static [Write],
     pub live_mcp: bool,
     pub activity: bool,
+    pub hook_activity: bool,
     pub trace: bool,
     pub security: bool,
 }
@@ -85,6 +86,7 @@ const fn integration(
         },
         live_mcp,
         activity: matches!(id, Runtime::Codex | Runtime::ClaudeCode),
+        hook_activity: matches!(id, Runtime::ClaudeCode),
         trace: matches!(id, Runtime::Codex | Runtime::ClaudeCode),
         security: matches!(id, Runtime::Codex | Runtime::ClaudeCode),
     }

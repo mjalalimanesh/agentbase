@@ -121,11 +121,11 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
     return run(req, reply, { type: "investigate", selection: { subject, baseline, focus } });
   });
   app.post(path + "/activity/consent", async (req: ProjectRequest, reply) => {
-    const { enabled, confirm } = (req.body ?? {}) as { enabled?: unknown; confirm?: unknown };
-    if (typeof enabled !== "boolean" || confirm !== true) {
+    const { enabled, connections = false, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof enabled !== "boolean" || typeof connections !== "boolean" || (connections && !enabled) || confirm !== true) {
       return reply.code(400).send({ error: "Confirm the activity collection setting" });
     }
-    return run(req, reply, { type: "activityConsent", enabled });
+    return run(req, reply, { type: "activityConsent", enabled, connections });
   });
   app.delete(path + "/activity", async (req: ProjectRequest, reply) => {
     const { through, confirm } = (req.body ?? {}) as { through?: unknown; confirm?: unknown };

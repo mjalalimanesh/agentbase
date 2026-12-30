@@ -112,7 +112,7 @@ fn tool_failure_in_a_completed_run_and_an_unrelated_change_are_distinct() {
     fs::create_dir_all(root.join(".claude")).unwrap();
     let project = Project::open(home.path(), &root).unwrap();
     let mut store = Store::open(home.path(), &project.workspace).unwrap();
-    let consent = store.set_activity_consent(true).unwrap();
+    let consent = store.set_collection(true, true).unwrap();
     for (time, spinner) in [(90, true), (190, false)] {
         fs::write(
             root.join(".claude/settings.json"),

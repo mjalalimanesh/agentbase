@@ -1,4 +1,4 @@
-use super::{Event, Kind, Outcome};
+use super::{Event, Kind, Origin, Outcome, Source};
 use crate::model::Session;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -20,6 +20,9 @@ pub enum Status {
 #[serde(rename_all = "camelCase")]
 pub struct SessionState {
     pub session: Session,
+    pub source: Source,
+    pub origin: Option<Origin>,
+    pub has_start: bool,
     pub status: Status,
     pub last_at: u64,
     pub events: usize,
@@ -54,7 +57,11 @@ pub fn summarize<'a>(
     let mut failed_tools = 0;
     let mut status = Status::Unknown;
     for e in ordered.values() {
-        if e.session != last.session || e.source_id != last.source_id || e.sequence == 0 {
+        if e.session != last.session
+            || e.source_id != last.source_id
+            || e.source != last.source
+            || e.sequence == 0
+        {
             return None;
         }
         match e.kind {
@@ -86,6 +93,9 @@ pub fn summarize<'a>(
     }
     Some(SessionState {
         session: last.session.clone(),
+        source: last.source,
+        origin: None,
+        has_start: ordered.values().any(|e| e.kind == Kind::Started),
         status,
         last_at: last.received_at,
         events: ordered.len(),

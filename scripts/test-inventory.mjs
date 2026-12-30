@@ -93,7 +93,8 @@ await isolatedHome(async fixture => {
       ['codex', 'claude-code'].includes(id) && 'Hooks',
     ].filter(Boolean),
     write: id === 'claude-code' ? ['Copy', 'Settings (Linux)', 'Hooks (Linux)'] : id === 'codex' ? ['Copy', 'Settings (Linux)'] : ['Copy'], liveMcp: ids(mcp).includes(id),
-    activity: ['codex', 'claude-code'].includes(id), trace: ['codex', 'claude-code'].includes(id), security: ['codex', 'claude-code'].includes(id),
+    activity: ['codex', 'claude-code'].includes(id), hookActivity: id === 'claude-code',
+    trace: ['codex', 'claude-code'].includes(id), security: ['codex', 'claude-code'].includes(id),
   }));
   if (process.argv.includes('--rust')) {
     const registry = (await worker(fixture, { version: 1, action: 'registry' })).data;

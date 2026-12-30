@@ -20,7 +20,7 @@ export type ProjectOperation =
   | { type: "updateInbox"; change: unknown }
   | { type: "updatePin"; change: unknown }
   | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }
-  | { type: "activityConsent"; enabled: boolean }
+  | { type: "activityConsent"; enabled: boolean; connections: boolean }
   | { type: "purgeActivity"; through: number }
   | { type: "previewEdit"; edit: unknown }
   | { type: "applyEdit"; edit: unknown; token: string }

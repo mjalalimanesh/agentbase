@@ -29,6 +29,7 @@ export function SessionRow({ id, name, state, selected }: {
         </div>
         <div className="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-ink-muted">
           <code>#{session.id.slice(0, 8)}</code>
+          {state.source === "claudeHook" && <span>{session.parentId ? "Subagent hook" : "Session hook"}</span>}
           <span>{state.events} {state.events === 1 ? "event" : "events"}</span>
           {!!state.failedTools && <span className="text-danger">{state.failedTools} failed {state.failedTools === 1 ? "tool" : "tools"}</span>}
           {state.conflict && <span>Conflicting records</span>}

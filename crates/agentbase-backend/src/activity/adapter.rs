@@ -32,18 +32,18 @@ pub struct Adapter {
     terminal: bool,
 }
 
-fn identifier(value: &Value) -> Result<&str, AdapterError> {
+pub(super) fn identifier(value: &Value) -> Result<&str, AdapterError> {
     value
         .as_str()
         .filter(|s| !s.is_empty() && s.len() <= 512 && !s.chars().any(char::is_control))
         .ok_or(AdapterError::Invalid)
 }
 
-fn number(value: &Value) -> Option<u64> {
+pub(super) fn number(value: &Value) -> Option<u64> {
     value.as_u64().filter(|n| *n <= MAX_SAFE_INTEGER)
 }
 
-fn tool(name: &str) -> Tool {
+pub(super) fn tool(name: &str) -> Tool {
     match name {
         "Bash" | "PowerShell" | "command_execution" => Tool::Shell,
         "Read" => Tool::Read,
@@ -93,33 +93,8 @@ impl Adapter {
     fn event(&mut self, kind: Kind, received_at: u64) -> Event {
         let session = self.session.as_ref().expect("validated start").clone();
         self.sequence += 1;
-        let source_id = self
-            .workspace
-            .resource(&format!("source/v1/{}", session.id.as_str()));
-        let evidence = self.workspace.resource(&format!(
-            "event/v1/{}/{}",
-            source_id.as_str(),
-            self.sequence
-        ));
         self.terminal = kind == Kind::Ended;
-        Event {
-            version: 1,
-            source: self.source,
-            session,
-            sequence: self.sequence,
-            source_id,
-            evidence,
-            source_at: None,
-            received_at,
-            kind,
-            outcome: Outcome::Unknown,
-            tool: None,
-            context: None,
-            invocation_id: None,
-            exit_code: None,
-            duration_ms: None,
-            usage: None,
-        }
+        base_event(self.source, session, kind, self.sequence, received_at)
     }
 
     fn call_id(&self, id: &Value) -> Result<ResourceId, AdapterError> {
@@ -202,6 +177,7 @@ impl Adapter {
         match self.source {
             Source::CodexJson => self.codex(name, row, at),
             Source::ClaudeStreamJson => self.claude(name, row, at),
+            Source::ClaudeHook => Err(AdapterError::Unsupported),
         }
     }
 
@@ -330,5 +306,39 @@ impl Adapter {
             ("text" | "thinking" | "redacted_thinking", _) => Ok(None),
             _ => Err(AdapterError::Invalid),
         }
+    }
+}
+
+pub(super) fn base_event(
+    source: Source,
+    session: Session,
+    kind: Kind,
+    sequence: u64,
+    received_at: u64,
+) -> Event {
+    let source_id = session
+        .workspace
+        .resource(&format!("source/v1/{}", session.id.as_str()));
+    let evidence =
+        session
+            .workspace
+            .resource(&format!("event/v1/{}/{}", source_id.as_str(), sequence));
+    Event {
+        version: 1,
+        source,
+        session,
+        sequence,
+        source_id,
+        evidence,
+        source_at: None,
+        received_at,
+        kind,
+        outcome: Outcome::Unknown,
+        tool: None,
+        context: None,
+        invocation_id: None,
+        exit_code: None,
+        duration_ms: None,
+        usage: None,
     }
 }

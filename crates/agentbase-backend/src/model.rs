@@ -111,6 +111,23 @@ pub struct Session {
 }
 
 impl Session {
+    /// A single-delivery hook and a continuously sequenced pipe are independent
+    /// sources. Joining their events by a raw session ID would merge two clocks.
+    pub(crate) fn claude_hook(workspace: Workspace, native_id: &str, agent: Option<&str>) -> Self {
+        let root = Self::new(Runtime::ClaudeCode, workspace, native_id);
+        let id = SessionId::derive(&[b"claude-hook/v1", root.id.as_str().as_bytes()]);
+        let mut session = Self { id, ..root };
+        if let Some(agent) = agent {
+            let child = SessionId::derive(&[
+                b"claude-subagent/v1",
+                session.id.as_str().as_bytes(),
+                agent.as_bytes(),
+            ]);
+            session.parent_id = Some(std::mem::replace(&mut session.id, child));
+        }
+        session
+    }
+
     pub fn new(runtime: Runtime, workspace: Workspace, native_id: &str) -> Self {
         let id = SessionId::derive(&[
             &serde_json::to_vec(&runtime).expect("runtime ID"),

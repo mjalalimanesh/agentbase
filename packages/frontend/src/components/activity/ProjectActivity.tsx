@@ -22,14 +22,16 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
   const [period, setPeriod] = useState("");
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(25);
+  const origins = useMemo(() => new Map(data.sessions.map(s => [s.session.id,
+    [s.origin?.process?.id, s.origin?.process?.environment, s.origin?.branch, s.origin?.worktreeId, s.session.workspace.worktreeId, s.session.parentId].join(" ")])), [data]);
   const entries = useMemo(() => data.entries.filter(({ event: e }) =>
     (!runtime || e.session.runtime === runtime)
     && (!outcome || e.outcome === outcome)
     && (!tool || e.tool === tool)
     && (!period || e.receivedAt >= data.observedAt - Number(period))
-    && [kindName[e.kind], runtimeName[e.session.runtime], e.evidence, e.session.id, e.invocationId, e.tool, e.context?.command, e.outcome]
+    && [kindName[e.kind], runtimeName[e.session.runtime], e.evidence, e.session.id, origins.get(e.session.id), e.invocationId, e.tool, e.context?.command, e.outcome]
       .join(" ").toLowerCase().includes(filter.toLowerCase().trim().replace(/^#/, ""))),
-  [data, runtime, outcome, tool, period, filter]);
+  [data, origins, runtime, outcome, tool, period, filter]);
   const sessions = useMemo(() => {
     const matching = new Set(entries.map(e => e.event.session.id));
     return data.sessions.filter(s => matching.has(s.session.id));
@@ -37,7 +39,8 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
   const current = target ? sessions.find(s => s.session.id === target) : sessions[0];
   const selected = entries.filter(({ event }) => event.session.id === current?.session.id).sort((a, b) => a.event.sequence - b.event.sequence);
   const filtering = !!(filter || tool || runtime || period || outcome);
-  const clear = () => { setRuntime(""); setTool(""); setOutcome(""); setFilter(""); setPeriod(""); setParams({ view: "activity" }); };
+  const resetFilters = () => { setRuntime(""); setTool(""); setOutcome(""); setFilter(""); setPeriod(""); };
+  const clear = () => { resetFilters(); setParams({ view: "activity" }); };
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -45,7 +48,7 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
         <span className="text-xs text-ink-muted">Checked {timeText(data.observedAt)}</span>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)] gap-2">
-        <Input className="col-span-2 lg:col-span-1" aria-label="Search events" placeholder="Event or session ID" type="search"
+        <Input className="col-span-2 lg:col-span-1" aria-label="Search events" placeholder="Event, session or context ID" type="search"
           value={filter} onChange={e => setFilter(e.target.value)} />
         <select value={runtime} onChange={e => setRuntime(e.target.value)} className={selectClass} aria-label="Runtime">
           <option value="">All runtimes</option>
@@ -78,7 +81,7 @@ function Explorer({ id, data }: { id: string; data: Activity }) {
             {sessions.length > limit && <Button className="m-3" variant="secondary" size="sm" onClick={() => setLimit(n => n + 25)}>More sessions</Button>}
           </Card>
           <Card>{current
-            ? <Timeline key={current.session.id} id={id} session={current} entries={selected} />
+            ? <Timeline key={current.session.id} id={id} session={current} entries={selected} sessions={data.sessions} resetFilters={resetFilters} />
             : <p className="text-sm text-ink-muted">This session is unavailable or filtered out. Choose another session.</p>}</Card>
         </div>
       )}

@@ -1,4 +1,4 @@
-use super::{Event, SessionState, Status, summarize};
+use super::{Event, Hook, Kind, Origin, SessionState, Source, Status, summarize};
 use crate::model::SessionId;
 use crate::storage::{Store, StoreError};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
@@ -11,6 +11,7 @@ pub const MAX_EVENTS: usize = 2048;
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize)]
 pub struct Consent {
     pub enabled: bool,
+    pub connections: bool,
     #[serde(skip)]
     generation: i64,
 }
@@ -38,12 +39,13 @@ pub struct Activity {
 
 fn consent(conn: &Connection) -> Result<Consent, StoreError> {
     Ok(conn.query_row(
-        "SELECT enabled, generation FROM activity_consent WHERE singleton = 1",
+        "SELECT enabled, generation, connections FROM activity_consent WHERE singleton = 1",
         [],
         |row| {
             Ok(Consent {
                 enabled: row.get(0)?,
                 generation: row.get(1)?,
+                connections: row.get(2)?,
             })
         },
     )?)
@@ -69,13 +71,24 @@ impl Store {
 
     /// A later opt-in never revives a previous pipe.
     pub fn set_activity_consent(&mut self, enabled: bool) -> Result<Consent, StoreError> {
+        self.set_collection(enabled, false)
+    }
+
+    pub fn set_collection(
+        &mut self,
+        enabled: bool,
+        connections: bool,
+    ) -> Result<Consent, StoreError> {
+        if connections && !enabled {
+            return Err(StoreError::ConsentRequired);
+        }
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute(
-            "UPDATE activity_consent SET enabled = ?1, generation = generation + 1
-             WHERE singleton = 1 AND enabled != ?1",
-            [enabled],
+            "UPDATE activity_consent SET enabled = ?1, connections = ?2, generation = generation + 1
+             WHERE singleton = 1 AND (enabled != ?1 OR connections != ?2)",
+            params![enabled, connections],
         )?;
         let result = consent(&tx)?;
         tx.commit()?;
@@ -89,56 +102,54 @@ impl Store {
         events: &[Event],
         now: u64,
     ) -> Result<usize, StoreError> {
+        self.append_observation(permission, events, now, None)
+    }
+
+    pub fn append_observation(
+        &mut self,
+        permission: Consent,
+        events: &[Event],
+        now: u64,
+        origin: Option<&Origin>,
+    ) -> Result<usize, StoreError> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if !permission.enabled || permission != consent(&tx)? {
-            return Err(StoreError::ConsentRequired);
-        }
-        let mut inserted = 0;
-        for e in events {
-            if e.session.workspace != self.workspace {
-                return Err(StoreError::WrongWorkspace);
-            }
-            if e.version != 1 || e.sequence == 0 || e.received_at > now {
-                return Err(StoreError::Schema);
-            }
-            if e.received_at < now.saturating_sub(RETENTION_MS) {
-                continue;
-            }
-            let session_id = e.session.id.as_str();
-            let previous: Option<String> = tx
-                .query_row(
-                    "SELECT payload FROM events WHERE session_id = ?1 AND sequence = ?2",
-                    params![session_id, e.sequence],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            if let Some(body) = previous {
-                let mut prior: Event = serde_json::from_str(&body)?;
-                prior.received_at = e.received_at;
-                if &prior == e || e.kind == super::Kind::Disconnected {
-                    continue;
-                }
-                if prior.kind == super::Kind::Disconnected {
-                    // End-of-pipe is provisional. Replace it with delayed runtime evidence.
-                    tx.execute(
-                        "DELETE FROM events WHERE session_id = ?1 AND sequence = ?2",
-                        params![session_id, e.sequence],
-                    )?;
-                } else {
-                    tx.execute(
-                        "UPDATE events SET conflict = 1 WHERE session_id = ?1 AND sequence = ?2",
-                        params![session_id, e.sequence],
-                    )?;
-                    continue;
-                }
-            }
-            inserted += tx.execute("INSERT INTO events (session_id, sequence, received_at, payload, generation, snapshot_id)
-                VALUES (?1, ?2, ?3, ?4, ?5,
-                    (SELECT id FROM snapshots WHERE observed_at <= ?3 ORDER BY observed_at DESC, id DESC LIMIT 1))",
-                params![session_id, e.sequence, e.received_at, serde_json::to_string(e)?,permission.generation])?;
-        }
+        authorize(
+            &tx,
+            permission,
+            origin.is_some()
+                || events
+                    .iter()
+                    .any(|e| e.source == Source::ClaudeHook || e.session.parent_id.is_some()),
+        )?;
+        let inserted = insert(&tx, &self.workspace, permission, events, now, origin)?;
+        prune(&tx, now)?;
+        tx.commit()?;
+        Ok(inserted)
+    }
+
+    /// Hook invocations can arrive in separate processes. Assign receipt order
+    /// inside the same transaction that checks consent and saves the event.
+    pub fn record_hook(
+        &mut self,
+        permission: Consent,
+        hook: Hook,
+        now: u64,
+        origin: Option<&Origin>,
+    ) -> Result<usize, StoreError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        authorize(&tx, permission, true)?;
+        prune(&tx, now)?;
+        let sequence: u64 = tx.query_row(
+            "SELECT COALESCE(MAX(sequence), 0) + 1 FROM events WHERE session_id = ?1",
+            [hook.session.id.as_str()],
+            |r| r.get(0),
+        )?;
+        let event = hook.event(sequence, now);
+        let inserted = insert(&tx, &self.workspace, permission, &[event], now, origin)?;
         prune(&tx, now)?;
         tx.commit()?;
         Ok(inserted)
@@ -162,6 +173,94 @@ impl Store {
         tx.commit()?;
         Ok(count)
     }
+}
+
+fn authorize(
+    tx: &Transaction<'_>,
+    permission: Consent,
+    additional: bool,
+) -> Result<(), StoreError> {
+    if !permission.enabled || (additional && !permission.connections) || permission != consent(tx)?
+    {
+        return Err(StoreError::ConsentRequired);
+    }
+    Ok(())
+}
+
+fn insert(
+    tx: &Transaction<'_>,
+    workspace: &crate::model::Workspace,
+    permission: Consent,
+    events: &[Event],
+    now: u64,
+    origin: Option<&Origin>,
+) -> Result<usize, StoreError> {
+    let mut inserted = 0;
+    for e in events {
+        if e.session.workspace != *workspace {
+            return Err(StoreError::WrongWorkspace);
+        }
+        if e.version != 1 || e.sequence == 0 || e.received_at > now {
+            return Err(StoreError::Schema);
+        }
+        if e.received_at < now.saturating_sub(RETENTION_MS) {
+            continue;
+        }
+        let session_id = e.session.id.as_str();
+        let previous: Option<String> = tx
+            .query_row(
+                "SELECT payload FROM events WHERE session_id = ?1 AND sequence = ?2",
+                params![session_id, e.sequence],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(body) = previous {
+            let mut prior: Event = serde_json::from_str(&body)?;
+            prior.received_at = e.received_at;
+            if &prior == e || e.kind == super::Kind::Disconnected {
+                continue;
+            }
+            if prior.kind == super::Kind::Disconnected {
+                // End-of-pipe is provisional. Replace it with delayed runtime evidence.
+                tx.execute(
+                    "DELETE FROM events WHERE session_id = ?1 AND sequence = ?2",
+                    params![session_id, e.sequence],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE events SET conflict = 1 WHERE session_id = ?1 AND sequence = ?2",
+                    params![session_id, e.sequence],
+                )?;
+                continue;
+            }
+        }
+        inserted += tx.execute("INSERT INTO events (session_id, sequence, received_at, payload, generation, snapshot_id)
+                VALUES (?1, ?2, ?3, ?4, ?5,
+                    (SELECT id FROM snapshots WHERE observed_at <= ?3 ORDER BY observed_at DESC, id DESC LIMIT 1))",
+                params![session_id, e.sequence, e.received_at, serde_json::to_string(e)?,permission.generation])?;
+
+        if e.kind == Kind::Started
+            && let Some(origin) = origin
+        {
+            tx.execute(
+                "INSERT INTO stream_origins (event_id, payload) VALUES (?1, ?2)",
+                params![tx.last_insert_rowid(), serde_json::to_string(origin)?],
+            )?;
+        }
+    }
+    Ok(inserted)
+}
+
+/// Map the most recent retained start to its first observed origin. Later
+/// replays and process reuse cannot rewrite the original observation.
+fn origins(tx: &Transaction<'_>) -> Result<BTreeMap<i64, Origin>, StoreError> {
+    tx.prepare("SELECT event_id, payload FROM stream_origins")?
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+        .map(|row| {
+            let (id, payload) = row?;
+            Ok((id, serde_json::from_str(&payload)?))
+        })
+        .collect()
 }
 
 /// Summary for the activity home. Avoid creating a database for projects the
@@ -265,11 +364,20 @@ pub(crate) fn read(
             .or_default()
             .push(entry);
     }
+    let mut origins = origins(tx)?;
     let mut sessions = Vec::with_capacity(groups.len());
     for group in groups.values() {
         let mut state =
             summarize(group.iter().map(|entry| &entry.event), now).ok_or(StoreError::Schema)?;
+        if let Some(start) = group
+            .iter()
+            .filter(|e| e.event.kind == Kind::Started)
+            .max_by_key(|e| e.event.sequence)
+        {
+            state.origin = origins.remove(&start.id);
+        }
         if group.iter().any(|e| e.conflict) {
+            state.origin = None;
             state.conflict = true;
             state.status = Status::Unknown;
         }

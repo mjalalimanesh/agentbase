@@ -1,6 +1,6 @@
 //! Optional local stdin reader. There is no network endpoint for raw events.
 use agentbase_backend::{
-    activity::Adapter,
+    activity::{Adapter, Kind, observe_origin, project_hook},
     local::{Project, now_ms, read_small},
     registry::Runtime,
     storage::Store,
@@ -9,7 +9,7 @@ use std::io::{self, BufRead, Read};
 use std::path::{Path, PathBuf};
 
 const LIMIT: u64 = 1024 * 1024;
-const USAGE: &str = "Usage: agentbase-backend observe <codex|claude-code> --metadata-only";
+const USAGE: &str = "Usage: agentbase-backend observe <codex|claude-code|claude-hook> --metadata-only [--checkout | --source-pid PID]";
 const DENIED: &str =
     "Enable activity in this trusted project's Activity view before connecting a stream.";
 const STOPPED: &str = "Collection stopped. Check project trust, consent and private storage.";
@@ -23,15 +23,24 @@ fn trusted(home: &Path, parent: &Path) -> bool {
 }
 
 pub fn run(args: &[String]) -> Result<(), &'static str> {
-    let [command, runtime, flag] = args else {
+    let [command, runtime, flag, options @ ..] = args else {
         return Err(USAGE);
     };
     if command != "observe" || flag != "--metadata-only" {
         return Err(USAGE);
     }
+    let hook_mode = runtime == "claude-hook";
     let runtime = match runtime.as_str() {
         "codex" => Runtime::Codex,
-        "claude-code" => Runtime::ClaudeCode,
+        "claude-code" | "claude-hook" => Runtime::ClaudeCode,
+        _ => return Err(USAGE),
+    };
+    let source_pid = match options {
+        [] => None,
+        [flag] if !hook_mode && flag == "--checkout" => None,
+        [flag, pid] if !hook_mode && cfg!(target_os = "linux") && flag == "--source-pid" => {
+            Some(pid.parse::<u32>().ok().filter(|n| *n > 0).ok_or(USAGE)?)
+        }
         _ => return Err(USAGE),
     };
     let root = std::env::current_dir().map_err(|_| DENIED)?;
@@ -43,7 +52,28 @@ pub fn run(args: &[String]) -> Result<(), &'static str> {
     let project = Project::open(parent, &root).map_err(|_| DENIED)?;
     let mut store = Store::open(&home, &project.workspace).map_err(|_| STOPPED)?;
     let permission = store.activity_permission().map_err(|_| DENIED)?;
-    let mut adapter = Adapter::new(runtime, project.workspace).map_err(|_| USAGE)?;
+    if (hook_mode || !options.is_empty()) && !permission.connections {
+        return Err("Enable additional context in this project's Activity view first.");
+    }
+    if hook_mode {
+        let mut input = Vec::new();
+        io::stdin()
+            .take(LIMIT + 1)
+            .read_to_end(&mut input)
+            .map_err(|_| INPUT)?;
+        if !trusted(&home, parent) {
+            return Err(STOPPED);
+        }
+        if let Some(hook) = project_hook(&project, &input).map_err(|_| INPUT)? {
+            let now = now_ms().map_err(|_| STOPPED)?;
+            let origin = hook.is_start().then(|| observe_origin(&project, None));
+            store
+                .record_hook(permission, hook, now, origin.as_ref())
+                .map_err(|_| STOPPED)?;
+        }
+        return Ok(());
+    }
+    let mut adapter = Adapter::new(runtime, project.workspace.clone()).map_err(|_| USAGE)?;
     let mut stream = io::stdin().lock();
     let mut buffer = Vec::new();
     let mut observed = false;
@@ -72,9 +102,11 @@ pub fn run(args: &[String]) -> Result<(), &'static str> {
             invalid = true;
             break;
         };
+        let origin = (!options.is_empty() && events.iter().any(|e| e.kind == Kind::Started))
+            .then(|| observe_origin(&project, source_pid));
         observed |= !events.is_empty();
         store
-            .append_events(permission, &events, now)
+            .append_observation(permission, &events, now, origin.as_ref())
             .map_err(|_| STOPPED)?;
     }
     let now = now_ms().map_err(|_| STOPPED)?;

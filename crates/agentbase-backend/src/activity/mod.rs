@@ -2,6 +2,10 @@
 //! This module never launches, enumerates or attaches to a runtime.
 mod adapter;
 mod context;
+mod hook;
+mod origin;
+pub use hook::{Hook, project_hook};
+pub use origin::{Origin, observe_origin};
 mod state;
 mod store;
 pub use adapter::{Adapter, AdapterError};
@@ -19,6 +23,7 @@ use serde::{Deserialize, Serialize};
 pub enum Source {
     CodexJson,
     ClaudeStreamJson,
+    ClaudeHook,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
