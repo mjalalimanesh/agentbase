@@ -270,3 +270,56 @@ fn review_new_allow_and_removed_denial_without_exposing_rule_text() {
     fs::write(&file, "{").unwrap();
     assert!(compare(&after, &observe()).unwrap().incomplete);
 }
+
+#[test]
+fn identical_rules_flag_one_expansion_only_when_the_strongest_policy_weakens() {
+    use agentbase_backend::{comparison::compare, settings::inspect};
+    let home = tempdir().unwrap();
+    let snapshot = fixture(home.path());
+    let project = Project::open(home.path(), &home.path().join("sensitive-project-name")).unwrap();
+    let dir = project.root.join(".claude");
+    fs::create_dir(&dir).unwrap();
+    let observe = |project_policy: &str, local_policy: &str| {
+        for (file, policy) in [
+            ("settings.json", project_policy),
+            ("settings.local.json", local_policy),
+        ] {
+            let body = if policy.is_empty() {
+                "{}".to_owned()
+            } else {
+                format!(r#"{{"permissions":{{"{policy}":["Bash(PRIVATE)"]}}}}"#)
+            };
+            fs::write(dir.join(file), body).unwrap();
+        }
+        snapshot
+            .clone()
+            .with_permissions(&inspect(&project, home.path()).unwrap())
+    };
+    for (old, new, expected) in [
+        (("ask", ""), ("deny", ""), 0),
+        (("allow", ""), ("ask", ""), 0),
+        (("allow", "deny"), ("allow", ""), 1),
+        (("allow", "deny"), ("ask", "deny"), 0),
+        (("deny", ""), ("", "deny"), 0),
+        (("ask", "ask"), ("", "ask"), 0),
+        (("ask", ""), ("allow", ""), 1),
+        (("deny", ""), ("allow", ""), 1),
+        (("deny", ""), ("ask", ""), 1),
+        (("deny", "ask"), ("", ""), 1),
+        (("", ""), ("allow", "deny"), 0),
+        (("", ""), ("allow", "allow"), 1),
+        (("allow", ""), ("", ""), 0),
+    ] {
+        let before = observe(old.0, old.1);
+        let after = observe(new.0, new.1);
+        let changes = compare(&before, &after)
+            .unwrap()
+            .permission_changes
+            .unwrap();
+        assert_eq!(
+            changes.iter().filter(|r| r.review_expansion).count(),
+            expected,
+            "{old:?} to {new:?}"
+        );
+    }
+}

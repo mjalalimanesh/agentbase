@@ -26,17 +26,49 @@ pub struct PermissionChange {
     pub review_expansion: bool,
 }
 
+// Restrict precedence to identical pattern fingerprints. Similar-looking
+// text, overlapping globs and runtime enforcement all remain unknown.
+fn strongest(rules: &BTreeSet<Rule>) -> BTreeMap<&ResourceId, &Rule> {
+    let mut result = BTreeMap::new();
+    for rule in rules {
+        let current = result.entry(&rule.id).or_insert(rule);
+        // The declared ordering is Allow < Ask < Deny.
+        if rule.policy > current.policy {
+            *current = rule;
+        }
+    }
+    result
+}
+
 fn compare_permissions(before: &Snapshot, after: &Snapshot) -> Option<Vec<PermissionChange>> {
     let old = &before.permissions.as_ref()?.rules;
     let new = &after.permissions.as_ref()?.rules;
+    let prior = strongest(old);
+    let next = strongest(new);
     Some(
         old.symmetric_difference(new)
             .map(|rule| {
                 let added = new.contains(rule);
+                let earlier = prior.get(&rule.id).copied();
+                let later = next.get(&rule.id).copied();
+                // Mark one row for a possible expansion. In particular,
+                // replacing an ask with a deny does not widen access.
+                let new_allow =
+                    later.is_some_and(|n| n.policy == Policy::Allow && !old.contains(n));
+                let review_expansion = if added {
+                    new_allow
+                        && later == Some(rule)
+                        && earlier.is_none_or(|o| o.policy != Policy::Allow)
+                } else {
+                    !new_allow
+                        && earlier == Some(rule)
+                        && rule.policy != Policy::Allow
+                        && later.is_none_or(|n| n.policy < rule.policy)
+                };
                 PermissionChange {
                     added,
                     rule: rule.clone(),
-                    review_expansion: (rule.policy == Policy::Allow) == added,
+                    review_expansion,
                 }
             })
             .collect(),
