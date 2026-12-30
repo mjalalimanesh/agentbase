@@ -55,7 +55,7 @@ export function HomeRow({ id, name, state }: { id: string; name: string; state: 
       <SessionRow id={id} name={name} state={state} />
       {action && <div className="flex flex-wrap gap-x-3 gap-y-2 px-4 pb-4 text-xs items-baseline">
         <Link className="flex flex-wrap gap-x-2 gap-y-1 items-center hover:underline" to={focus(action.evidence)}>
-          <span className="text-ink-muted">Last action · #{action.sequence}</span>
+          <span className="text-ink-muted">{action.kind === "permissionRequest" ? "Last request" : "Last action"} · #{action.sequence}</span>
           <span className="font-medium">{kindName[action.kind]}</span>
           {action.tool && <span className="capitalize">{action.tool}</span>}
           {action.command && <span>{commandLabel[action.command]}</span>}

@@ -40,6 +40,7 @@ pub enum Kind {
     Error,
     Idle,
     Waiting,
+    PermissionRequest,
     Ended,
     Gap,
     Disconnected,

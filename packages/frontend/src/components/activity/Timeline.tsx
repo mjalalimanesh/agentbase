@@ -41,6 +41,7 @@ function EventRow({ item, id, focused }: { item: ActivityEntry; id: string; focu
           <p>Source time {e.sourceAt == null ? "unknown" : timeText(e.sourceAt)}</p>
           {failed && !item.conflict && <Link className="inline-block text-accent underline"
             to={"?view=activity&session=" + e.session.id + "&investigate=1&focus=" + e.evidence}>Investigate this step</Link>}
+          {e.kind === "permissionRequest" && <p>The provider requested permission. No call ID, decision or execution was observed in this event.</p>}
           {e.invocationId && <p>Tool invocation <code>{e.invocationId.slice(0, 12)}</code></p>}
           {e.usage && <p>Input tokens {e.usage.inputTokens ?? "unknown"} · Output tokens {e.usage.outputTokens ?? "unknown"}
             {e.usage.cachedTokens != null && " · Cached " + e.usage.cachedTokens}

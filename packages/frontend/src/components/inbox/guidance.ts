@@ -81,7 +81,7 @@ const advice: Record<Exclude<Rule, "configuration">, Advice> = {
     "Compare instruction revisions and verify the intent of the later tool request.",
   ],
   possibleBypass: [
-    "An explicit denial preceded a reported success for the same tool category within eight sequence positions.",
+    "An explicit denial preceded success for a different call in the same tool category within eight sequence positions.",
     "An approved retry or unrelated action can look identical. Request equality and approvals are unknown.",
     "Review the original denial, later request and approval history separately.",
   ],
@@ -117,6 +117,7 @@ const advice: Record<Exclude<Rule, "configuration">, Advice> = {
   ],
 };
 export function briefTitle(group: Brief) {
+  if (group.rule === "waiting" && group.kind === "permissionRequest") return "Permission requested" + (group.tool ? " · " + group.tool : "");
   if (group.rule !== "failure") return titles[group.rule];
   if (group.kind === "ended") return "Run failed";
   if (group.kind === "error") return "Runtime error";
@@ -124,6 +125,14 @@ export function briefTitle(group: Brief) {
 }
 
 export function describe(group: Group) {
+  if (group.rule === "waiting" && group.examples.at(-1)?.event.kind === "permissionRequest") {
+    return {
+      title: briefTitle({ ...group, kind: "permissionRequest" }),
+      impact: "The provider requested permission for a tool. A decision may be pending.",
+      limits: "The request has no call ID. Approval, denial and execution are unknown.",
+      response: "Review the request in the originating runtime. AgentBase cannot respond to it.",
+    };
+  }
   if (group.rule === "configuration" && group.issue) {
     const [title, response] = guidance[group.issue.check];
     return { title, response, impact: "The current file scan found a declaration that needs review.",

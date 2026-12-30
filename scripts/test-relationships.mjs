@@ -78,7 +78,15 @@ if (process.platform !== 'win32') await isolatedHome(async fixture => {
     assert.equal(parent.conflict,false);
     assert.equal(new Set(current.entries.filter(e => e.event.session.id === parent.session.id
       && e.event.kind === 'toolStarted').map(e => e.event.invocationId)).size,8);
+    await hook(fixture,'PermissionRequest',{ tool_input:{ command:'PRIVATE' } },1);
+    await hook(fixture,'PermissionRequest',{ tool_name:'mcp__PRIVATE_TOOL', tool_input:{ command:'PRIVATE' } });
+    const requestEvent = (await request(primary)).entries[0].event;
+    assert.equal(requestEvent.kind,'permissionRequest');
+    assert.equal(requestEvent.tool,'mcp');
+    assert.equal(requestEvent.invocationId,null);
+    assert.ok(!JSON.stringify(requestEvent).includes('PRIVATE'));
     await consent(primary,false);
+    await hook(fixture,'PermissionRequest',{ tool_name:'Read' },1);
     await hook(fixture,'SessionStart',{},1);
     assert.ok((await request(primary)).sessions.some(s => s.disconnected));
   }, { AGENTBASE_BIN:binary });

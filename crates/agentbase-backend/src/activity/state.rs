@@ -78,7 +78,7 @@ pub fn summarize<'a>(
             }
             Kind::Error => errors += 1,
             Kind::Idle => status = Status::Idle,
-            Kind::Waiting => status = Status::Waiting,
+            Kind::Waiting | Kind::PermissionRequest => status = Status::Waiting,
             Kind::Ended => {
                 status = match e.outcome {
                     Outcome::Succeeded => Status::Completed,

@@ -62,7 +62,11 @@ fn latest(mut rows: Vec<&Entry>) -> Option<Action> {
         let call = calls.observe(row);
         if matches!(
             event.kind,
-            Kind::ToolStarted | Kind::ToolResult | Kind::FileChange | Kind::Error
+            Kind::ToolStarted
+                | Kind::ToolResult
+                | Kind::FileChange
+                | Kind::Error
+                | Kind::PermissionRequest
         ) {
             latest = Some((event, call));
         }

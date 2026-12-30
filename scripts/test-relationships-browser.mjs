@@ -39,6 +39,27 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await main.getByLabel('Search events').fill(parent.origin.branch.slice(0, 14));
   await show(/2 sessions/);
   await capture('relationships-mobile');
+  await hook(fixture,'PermissionRequest',{
+    tool_name:'Bash', tool_input:{command:'sudo true PRIVATE'},
+    permission_suggestions:[{type:'PRIVATE'}],
+  });
+  const saved = (await view()).entries[0].event;
+  assert.equal(saved.kind,'permissionRequest');
+  assert.equal(saved.invocationId,null);
+  assert.equal(saved.outcome,'unknown');
+  assert.equal(saved.tool,'shell');
+  assert.ok(!saved.context);
+  await page.goto('/inbox');
+  await main.getByRole('link', {name:/Permission requested · shell/}).click();
+  await show(/Approval, denial and execution are unknown/);
+  await capture('permission-request');
+  await main.getByRole('link', {name:/Event #.*Permission requested/}).click();
+  await show(/No call ID, decision or execution/);
+  assert.ok(!(await main.innerText()).includes('PRIVATE'));
+  assert.ok(page.url().endsWith('&event='+saved.evidence));
+  await page.goto('/');
+  await main.getByRole('link', {name:/Last request.*Permission requested/}).click();
+  await show(/No call ID, decision or execution/);
   await btn('Disable additional context').click();
   await act('Disable context');
   await btn('Add session context').waitFor();

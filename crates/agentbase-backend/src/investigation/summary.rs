@@ -40,6 +40,7 @@ fn step_text(step: &Step) -> String {
             Kind::Error => "Runtime error",
             Kind::Idle => "Idle",
             Kind::Waiting => "Waiting",
+            Kind::PermissionRequest => "Permission requested",
             Kind::Ended => "Run ended",
             Kind::Gap => "Evidence gap",
             Kind::Disconnected => "Stream disconnected",

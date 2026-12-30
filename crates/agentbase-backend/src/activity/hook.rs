@@ -62,6 +62,7 @@ pub fn project_hook(project: &Project, bytes: &[u8]) -> Result<Option<Hook>, Ada
             "permission_prompt" | "elicitation_dialog" | "elicitation_url_dialog" => Kind::Waiting,
             _ => return Ok(None),
         },
+        "PermissionRequest" => Kind::PermissionRequest,
         "PreToolUse" => Kind::ToolStarted,
         "PostToolUse" | "PostToolUseFailure" | "PermissionDenied" => Kind::ToolResult,
         _ => return Ok(None),
@@ -82,7 +83,11 @@ pub fn project_hook(project: &Project, bytes: &[u8]) -> Result<Option<Hook>, Ada
         context: None,
         duration_ms: None,
     };
-    if matches!(kind, Kind::ToolStarted | Kind::ToolResult) {
+    if kind == Kind::PermissionRequest {
+        // A request has no invocation ID and proves neither a decision nor
+        // an attempt. Ignore inputs, permission suggestions and MCP details.
+        hook.tool = Some(tool(identifier(&row["tool_name"])?));
+    } else if matches!(kind, Kind::ToolStarted | Kind::ToolResult) {
         let category = tool(identifier(&row["tool_name"])?);
         hook.tool = Some(category);
         hook.invocation_id = Some(project.workspace.resource(&format!(

@@ -67,7 +67,7 @@ fn recent(entry: Option<&Entry>, sequence: u64) -> Option<&Entry> {
 struct Chain<'a> {
     sensitive_read: Option<&'a Entry>,
     policy_write: Option<&'a Entry>,
-    denial: Option<&'a Entry>,
+    denials: BTreeMap<Tool, &'a Entry>,
 }
 
 pub(super) fn evaluate<'a>(
@@ -143,8 +143,13 @@ pub(super) fn evaluate<'a>(
             Outcome::Failed => signal(Rule::Failure, (input.id != e.id).then_some(input), None),
             Outcome::Denied => {
                 signal(Rule::Denied, (input.id != e.id).then_some(input), None);
-                if tool.is_some() {
-                    chain.denial = Some(e);
+                // All MCP servers and unclassified tools share coarse labels.
+                // An unrelated tool in either class is not evidence of a retry.
+                if let Some(category) = tool
+                    && !matches!(category, Tool::Mcp | Tool::Other)
+                    && event.invocation_id.is_some()
+                {
+                    chain.denials.insert(category, e);
                 }
             }
             _ => {}
@@ -156,12 +161,14 @@ pub(super) fn evaluate<'a>(
             continue;
         }
         if event.outcome == Outcome::Succeeded {
-            if let Some(denial) = recent(chain.denial, sequence)
-                && denial.event.tool == tool
+            if let Some(category) = tool
+                && let Some(denial) = recent(chain.denials.get(&category).copied(), sequence)
+                && event.invocation_id.is_some()
+                && event.invocation_id != denial.event.invocation_id
                 && input.event.sequence > denial.event.sequence
             {
                 signal(Rule::PossibleBypass, Some(denial), None);
-                chain.denial = None;
+                chain.denials.remove(&category);
             }
             if flag(SensitivePath)
                 && (tool == Some(Tool::Read) || command == Some(Command::Inspect))

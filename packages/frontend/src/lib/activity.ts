@@ -4,7 +4,7 @@ export type Runtime = "codex" | "claude-code";
 export type State = "running" | "waiting" | "idle" | "completed" | "failed" | "unknown";
 export type Outcome = "succeeded" | "failed" | "denied" | "unknown";
 export type EventKind = "started" | "turnStarted" | "toolStarted" | "toolResult" | "fileChange" |
-  "error" | "idle" | "waiting" | "ended" | "gap" | "disconnected";
+  "error" | "idle" | "waiting" | "permissionRequest" | "ended" | "gap" | "disconnected";
 export type Tool = "shell" | "read" | "write" | "search" | "network" | "mcp" | "agent" | "other";
 export type Command = "build" | "test" | "check" | "install" | "versionControl" | "inspect" | "transfer" |
   "remove" | "permissions" | "interpreter" | "other";
@@ -144,6 +144,6 @@ export const runtimeName: Record<Runtime, string> = { "claude-code": "Claude Cod
 export const kindName: Record<EventKind, string> = {
   started: "Session started", turnStarted: "Turn started", toolStarted: "Tool call", toolResult: "Tool result",
   fileChange: "File change", error: "Runtime error", waiting: "Waiting", idle: "Idle", ended: "Run ended",
-  gap: "Evidence gap", disconnected: "Stream ended early",
+  permissionRequest: "Permission requested", gap: "Evidence gap", disconnected: "Stream ended early",
 };
 export const timeText = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });

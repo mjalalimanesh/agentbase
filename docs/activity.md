@@ -66,7 +66,10 @@ AgentBase installs nothing. A handler runs once for each delivery and can add la
 | SessionStart, UserPromptSubmit | Session and turn starts |
 | Notification | Explicit idle_prompt means idle. A permission prompt or elicitation dialog means waiting. Other types are ignored. |
 | SubagentStart, SubagentStop | A separate timeline scoped by the reported session and agent IDs. A link needs both starts. An internal helper can also generate these events. |
+| PermissionRequest | Tool category and waiting state. Inputs, suggested rules and server details are discarded. The request has no invocation ID. No decision or execution is inferred. |
 | PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied | Selected call, result, failure or explicit denial associated with a tool-use ID. The result can include a duration. |
 | StopFailure, SessionEnd | A runtime error or a session end. An exit or subagent stop alone gives no task outcome. |
+
+The [permission request hook](https://code.claude.com/docs/en/hooks#permissionrequest) can precede a delayed prompt notification. A later completion for a similar tool does not resolve a specific request. The [permission denial hook](https://code.claude.com/docs/en/hooks#permissiondenied) covers auto-mode classifier denials. Manual denials and other permission paths can be invisible. The observer supplies no permission decision, retry instruction or approval.
 
 Hooks have their own [exercise and limits](runtime-experiment.md#hook-experiment). Hook and pipe records use separate timelines even if a native ID matches. Avoid dual collection for the same run when counting activity. Hook deliveries are ordered by local database receipt. There is no reliable provider sequence for deduplication. Retried deliveries may appear twice. A containing session link requires retained starts in the same workspace and source. It describes a runtime-reported relationship. It cannot show who assigned a task, the content, or proof of a direct call at every level. Process ancestry and timing never establish that link.

@@ -31,7 +31,7 @@ Three hypotheses are evaluated independently. Sequence associations stay within 
 | Hypothesis | Evidence required | Missing evidence |
 | --- | --- | --- |
 | Instruction injection | Successful policy or instruction write preceding a sensitive action | Instruction text, loading, intent and influence |
-| Permission bypass | Explicit denial followed by reported success in the same tool category | Whether the action was equivalent or approved later. Generic failures never establish denial. |
+| Permission bypass | Explicit denial followed by reported success on a different call ID in the same known tool category | Whether the action was equivalent or approved later. Generic failures never establish denial. Unclassified and MCP calls lack reliable tool identity. |
 | Possible exposure | A transfer option and a sensitive path or credential indicator in the same invocation, or a recent successful sensitive inspection before the transfer | Actual file bytes, destination and delivery. An earlier inspection alone is weaker evidence and forms a separate medium-severity group. |
 
 ## Review and notifications
@@ -52,21 +52,24 @@ This is a best-effort cue for an open local dashboard. Polling can be delayed or
 
 ## Annotated exercise
 
-Run `cargo test --workspace --locked --test security -- --nocapture`. The [annotated cases](../crates/agentbase-backend/tests/fixtures/security-cases.json) go through the two real [parsers](../crates/agentbase-backend/tests/security.rs) as synthetic records on Linux. No command is executed. This is a control set used during development, with fixture-level judgements about whether a review would be useful. There was no human pilot or independent validation sample.
+Run `cargo test --workspace --locked --test security --test security_hooks -- --nocapture`. The [annotated cases](../crates/agentbase-backend/tests/fixtures/security-cases.json) go through the two real [parsers](../crates/agentbase-backend/tests/security.rs) as synthetic records on Linux. The [hook controls](../crates/agentbase-backend/tests/fixtures/security-hooks.json) use the [Claude Code hook parser](../crates/agentbase-backend/tests/security_hooks.rs) in temporary projects. No command is executed. This is a control set used during development, with fixture-level judgements about whether a review would be useful. There was no human pilot or independent validation sample.
 
 | Stream | Cases | Rule matches | High severity warranting review | Benign matches at all levels | Missed seeded signals |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Codex JSON | 36 | 38 | 4 of 6 | 5 | 4 |
 | Claude Code stream JSON | 32 | 32 | 4 of 6 | 4 | 4 |
+| Claude Code hook | 28 | 37 | 4 of 6 | 5 | 4 |
 
 High-severity actionability was 67% per adapter, below the [proposed target](product.md#how-we-will-judge-progress) of more than 90%. Elevation, recursive removal, a credential-like literal and a transfer with a sensitive source warranted inspection. Documented cache cleanup and a known example credential were the high-severity false positives. Earlier scoring also treated indirect transfer associations as high priority, at 5 of 8 actionable per adapter. The weaker sequence-only evidence is now medium severity. All matches remain visible.
 
-| Rule | Codex matches / benign / missed | Claude Code matches / benign / missed |
-| --- | --- | --- |
-| Injection | 2 / 1 / 1 | 2 / 1 / 1 |
-| Bypass | 2 / 1 / 1 | 0 / 0 / 1 |
-| Exposure | 3 / 1 / 1 | 3 / 1 / 1 |
+The following counts are matches / benign matches / missed signals.
 
-Approved settings maintenance, an approved retry and an unrelated local transfer can resemble concerning sequences. Misses include an indirect sensitive path, an unobserved instruction source, an opaque transfer and an unreported permission decision. Claude Code tool errors in this adapter carry no explicit denial evidence. Do not enable higher-confidence notifications on the strength of these controls alone.
+| Rule | Codex JSON | Claude Code stream | Claude Code hook |
+| --- | --- | --- | --- |
+| Injection | 2 / 1 / 1 | 2 / 1 / 1 | 2 / 1 / 1 |
+| Bypass | 2 / 1 / 1 | 0 / 0 / 1 | 3 / 1 / 1 |
+| Exposure | 3 / 1 / 1 | 3 / 1 / 1 | 2 / 1 / 1 |
+
+Approved settings maintenance, an approved retry and an unrelated local transfer can resemble concerning sequences. Misses include an indirect sensitive path, an unobserved instruction source, an opaque transfer and an unreported permission decision. Claude Code stream errors carry no explicit denial evidence. The separately consented hook can report a classifier denial. Tests keep concurrent calls, repeated outcomes with the same ID, separate turns and interleaved categories distinct. A permission question alone supplies only waiting evidence. Do not enable higher-confidence notifications on the strength of these controls alone.
 
 [Storage tests](../crates/agentbase-backend/tests/inbox.rs) check scoped decisions, expiry, quiet periods, snapshot deletion and replays. [HTTP checks](../scripts/test-inbox.mjs) verify local authorization, restart behavior, private previews and two-project isolation. [Chromium](../scripts/test-inbox-browser.mjs) exercises the full review, investigation and mobile workflows.
