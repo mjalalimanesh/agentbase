@@ -99,6 +99,23 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await show('Investigate a failed workflow');
   assert.equal((await client.list()).records.length,0);
 
+  const conflicted = JSON.parse(example);
+  conflicted.links.push({id:'conflict',kind:'handoff',from:conflicted.links[0].via,
+    to:'worker/reviewer',expectedGrants:['admin']});
+  await btn('Review file').click();
+  await attach(JSON.stringify(conflicted));
+  await act('Preview locally');
+  await show('File preview');
+  await main.locator('summary').filter({hasText:'Evidence gaps'}).click();
+  await show('Expected grants · Admin');
+  await show(/recipient or expected grants conflict/);
+  await view('Security');
+  await show('Handoffs and delegations · 1');
+  assert.ok(!(await main.innerText()).includes('using an unexpected grant'));
+  await width();
+  await btn('All traces').click();
+  await show('Investigate a failed workflow');
+
   const external = JSON.parse(example);
   external.traceId='PRIVATE-EXAMPLE';
   external.sources[1].spans[2].inputs={message:'PRIVATE-FIXTURE'};

@@ -199,7 +199,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 ### 4.1 Relationships and delegation
 
 - [x] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
-  - The [v1 identity contract](trace-format.md) and [Rust suite](../crates/agentbase-backend/tests/traces.rs) cover namespace isolation, distinct attempts, concurrent branches, cyclic or missing parents and skew. Source names never identify recipients.
+  - The [v1 identity contract](trace-format.md) and [Rust suite](../crates/agentbase-backend/tests/traces.rs) cover namespace isolation, distinct attempts, concurrent branches, cyclic or missing parents and skew. Source names never identify recipients. [Incremental HTTP checks](../scripts/test-traces.mjs) show how a later conflicting handoff withdraws earlier attribution on preview and save.
 - [x] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
   - [Chromium](../scripts/test-traces-browser.mjs) verified shared selection between map, evidence and timeline, inferred link visibility, recorded transfers, unresolved delivery and the narrow layout.
 - [x] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.

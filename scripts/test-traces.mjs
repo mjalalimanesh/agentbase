@@ -96,6 +96,25 @@ if (process.platform !== 'win32') await isolatedHome(async fixture => {
     const recovered=await x.store(batch,restore.review);
     assert.deepEqual((await x.read(project,recovered.id)).report,before.report);
     await x.remove(project,extended,409);
+
+    // A competing handoff claim in a later batch must withdraw the previously
+    // resolved transfer on preview, save and query. The preview alone is passive.
+    const claim=JSON.parse(example);
+    claim.sources=claim.sources.map(({id,format,traceId}) => ({id,format,traceId}));
+    claim.details=[];
+    claim.findings=[];
+    claim.links=[{id:'other-delivery',kind:'handoff',from:claim.links[0].via,to:'worker/unknown'}];
+    const disputed={...batch,document:JSON.stringify(claim)};
+    const changed=await x.preview(disputed);
+    assert.equal(changed.change,'extend');
+    assert.equal(changed.addedLinks,1);
+    assert.equal(changed.report.security.transfers.length,1);
+    assert.ok(changed.report.audit.includes('AmbiguousHandoff'));
+    assert.ok(!changed.report.audit.includes('UnexpectedExpansion'));
+    assert.deepEqual((await x.read(project,recovered.id)).report,before.report);
+    const saved=await x.store(disputed,changed.review);
+    assert.ok(saved.gaps>recovered.gaps);
+    assert.deepEqual((await x.read(project,saved.id)).report,changed.report);
     await put(join(fixture.home,'.skillhub/trusted-dirs.json'),[]);
     await request(a,{status:403});
   },env);

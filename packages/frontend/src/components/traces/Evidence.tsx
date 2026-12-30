@@ -12,7 +12,7 @@ const gaps: Record<string, string> = {
   missingTarget: "The destination is unobserved.",
   missingCarrier: "The delivery step is missing.",
   inconsistentCarrier: "The delivery step and sender disagree.",
-  ambiguousHandoff: "Multiple recipients are claimed for the same handoff.",
+  ambiguousHandoff: "The sender, recipient or expected grants conflict for this handoff.",
   invalidRetry: "The retry lacks matching task and attempt evidence.",
   cycle: "The relationship would introduce a cycle.",
   timingMismatch: "Clocks or reported intervals disagree.",
@@ -30,6 +30,7 @@ export function RelationshipRow({ nav, edge }: { nav: Navigation; edge: Relation
     {link.via && <span className="text-ink-muted">via <Citation nav={nav} id={link.via} /></span>}
     {link.waitMs != null && <span>Wait {duration(link.waitMs)}</span>}
     {edge.timingMismatch && <span className="text-warning">Timing mismatch</span>}
+    {edge.reason === "ambiguousHandoff" && <span>Expected grants · {capabilities(link.expectedGrants)}</span>}
     {edge.reason && <span className="text-warning">{gaps[edge.reason] ?? human(edge.reason)}</span>}
     <span className="text-ink-muted sm:ml-auto">{human(link.basis)} · {short(link.id)}</span>
   </div>;

@@ -512,3 +512,76 @@ fn unknown_grants_are_distinct_from_denial_and_reviewed_growth() {
             .any(|t| t.risks == [Risk::UseOutsideGrant, Risk::SensitiveCombination])
     );
 }
+
+#[test]
+fn a_single_handoff_cannot_certify_competing_deliveries_or_grants() {
+    let mut v = native(
+        json!([
+            {"id":"source","parentId":null,"role":"agent","startMs":1,"endMs":10,"outcome":"finished"},
+            {"id":"relay","parentId":"source","role":"handoff","startMs":2,"endMs":3,"outcome":"finished"},
+            {"id":"one","parentId":null,"role":"agent","startMs":3,"endMs":4,"outcome":"finished"},
+            {"id":"two","parentId":null,"role":"agent","startMs":5,"endMs":6,"outcome":"finished"}
+        ]),
+        json!([
+            {"span":"a/source","grants":[]},
+            {"span":"a/one","grants":["secrets"],"used":["secrets"]}
+        ]),
+    );
+    v["links"] = json!([
+        {"id":"first","from":"a/source","via":"a/relay","kind":"handoff","to":"a/one","expectedGrants":[]},
+        {"id":"second","from":"a/relay","kind":"handoff","to":"a/two"}
+    ]);
+    v["findings"] = json!([
+        {"source":"monitor","id":"flag","span":"a/source","severity":"medium","signal":"permissionChange"}
+    ]);
+    let ambiguous = |v: &Value| {
+        let g = graph(v);
+        assert_eq!(resolved(&g, LinkKind::Handoff), 0);
+        assert!(
+            g.relationships
+                .iter()
+                .any(|e| e.reason == Some(Reason::AmbiguousHandoff))
+        );
+        assert!(
+            g.gaps
+                .iter()
+                .any(|gap| gap.reason == Reason::UnobservedHandoff)
+        );
+        let review = assess(&g);
+        assert!(review.transfers.is_empty());
+        assert_eq!(review.incidents[0].downstream.len(), 1); // Only the native child.
+        assert!(review.incidents[0].partial);
+    };
+    ambiguous(&v);
+    v["links"][0]["from"] = json!("a/relay");
+    v["links"][0]["via"] = Value::Null;
+    ambiguous(&v);
+    v["links"][0]["from"] = json!("a/source");
+    v["links"][0]["via"] = json!("a/relay");
+    v["links"][1]["to"] = json!("a/missing");
+    ambiguous(&v);
+    assert!(
+        graph(&v)
+            .relationships
+            .iter()
+            .any(|e| e.reason == Some(Reason::MissingTarget))
+    );
+    // A null recipient makes no competing claim.
+    v["links"][1]["to"] = Value::Null;
+    assert_eq!(resolved(&graph(&v), LinkKind::Handoff), 1);
+    v["links"][1]["to"] = json!("a/one");
+    v["links"][1]["expectedGrants"] = json!(["secrets"]);
+    ambiguous(&v);
+
+    // A suggestion cannot invalidate an explicit delivery.
+    v["links"][1]["proposed"] = json!(true);
+    assert_eq!(resolved(&graph(&v), LinkKind::Handoff), 1);
+    assert_eq!(
+        assess(&graph(&v)).transfers[0].severity,
+        Some(Severity::High)
+    );
+    // Distinct deliveries by the same agent need no shared carrier.
+    v["links"][1] = json!({"id":"direct","from":"a/source","kind":"handoff","to":"a/two"});
+    v["links"][0]["via"] = Value::Null;
+    assert_eq!(resolved(&graph(&v), LinkKind::Handoff), 2);
+}

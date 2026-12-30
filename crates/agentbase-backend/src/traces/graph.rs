@@ -170,29 +170,43 @@ fn reject_cycles(edges: &mut [Relationship]) {
     }
 }
 
-fn check_handoffs(edges: &mut [Relationship]) {
-    let mut targets = BTreeMap::<ResourceId, BTreeSet<_>>::new();
-    for e in edges
-        .iter()
-        .filter(|e| e.carries_work() && e.link.kind == LinkKind::Handoff)
-    {
-        if let Some(via) = &e.link.via {
-            targets
-                .entry(via.clone())
-                .or_default()
-                .insert((e.link.from.clone(), e.link.to.clone()));
-        }
+// Instrumentation can name a handoff in "via" or start a link at the
+// handoff span itself. Ordinary senders may make multiple distinct transfers.
+fn carrier<'a>(trace: &Trace, link: &'a Link) -> Option<&'a ResourceId> {
+    if link.kind != LinkKind::Handoff || link.basis == Basis::Proposed {
+        return None;
     }
-    for e in edges {
-        if e.carries_work()
-            && e.link.kind == LinkKind::Handoff
-            && e.link
-                .via
-                .as_ref()
-                .and_then(|id| targets.get(id))
-                .is_some_and(|set| set.len() > 1)
+    link.via
+        .as_ref()
+        .or_else(|| (trace.spans.get(&link.from)?.role == Role::Handoff).then_some(&link.from))
+}
+
+fn check_handoffs(trace: &Trace, edges: &mut [Relationship]) {
+    #[derive(Default)]
+    struct Claims<'a> {
+        senders: BTreeSet<&'a ResourceId>,
+        recipients: BTreeSet<&'a ResourceId>,
+        expectations: BTreeSet<&'a BTreeSet<super::Capability>>,
+    }
+    // Inspect claims before narrowing to resolved edges. An explicit recipient
+    // whose span has not arrived yet can still contradict another delivery.
+    let mut claims = BTreeMap::<_, Claims>::new();
+    for link in trace.links.values() {
+        let Some(id) = carrier(trace, link) else {
+            continue;
+        };
+        let entry = claims.entry(id).or_default();
+        if link.via.is_some() {
+            entry.senders.insert(&link.from);
+        }
+        entry.recipients.extend(link.to.as_ref());
+        entry.expectations.extend(link.expected_grants.as_ref());
+    }
+    for edge in edges.iter_mut().filter(|e| e.carries_work()) {
+        if let Some(c) = carrier(trace, &edge.link).and_then(|id| claims.get(id))
+            && (c.senders.len() > 1 || c.recipients.len() > 1 || c.expectations.len() > 1)
         {
-            e.unresolved(Reason::AmbiguousHandoff);
+            edge.unresolved(Reason::AmbiguousHandoff);
         }
     }
 }
@@ -228,7 +242,7 @@ pub fn assemble(trace: &Trace) -> Graph {
             ));
         }
     }
-    check_handoffs(&mut relationships);
+    check_handoffs(trace, &mut relationships);
     reject_cycles(&mut relationships);
     let mut gaps = vec![];
     for s in &spans {
