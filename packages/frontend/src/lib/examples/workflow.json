@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "traceId": "example-change-review",
+  "sources": [
+    {
+      "id": "planner",
+      "format": "agentsSdk",
+      "traceId": "trace_11111111111111111111111111111111",
+      "spans": [
+        {
+          "object": "trace.span",
+          "id": "span_000000000000000000000001",
+          "trace_id": "trace_11111111111111111111111111111111",
+          "parent_id": null,
+          "started_at": "2026-01-01T00:00:00.000Z",
+          "ended_at": "2026-01-01T00:00:10.000Z",
+          "span_data": {
+            "type": "agent",
+            "name": "Example coordinator"
+          },
+          "error": null
+        },
+        {
+          "object": "trace.span",
+          "id": "span_000000000000000000000002",
+          "trace_id": "trace_11111111111111111111111111111111",
+          "parent_id": "span_000000000000000000000001",
+          "started_at": "2026-01-01T00:00:00.200Z",
+          "ended_at": "2026-01-01T00:00:01.700Z",
+          "span_data": {
+            "type": "generation",
+            "usage": {
+              "input_tokens": 80,
+              "output_tokens": 20
+            }
+          },
+          "error": null
+        },
+        {
+          "object": "trace.span",
+          "id": "span_000000000000000000000003",
+          "trace_id": "trace_11111111111111111111111111111111",
+          "parent_id": "span_000000000000000000000001",
+          "started_at": "2026-01-01T00:00:01.800Z",
+          "ended_at": "2026-01-01T00:00:02.000Z",
+          "span_data": {
+            "type": "handoff",
+            "from_agent": "Example coordinator",
+            "to_agent": "Example verifier"
+          },
+          "error": null
+        },
+        {
+          "object": "trace.span",
+          "id": "span_000000000000000000000004",
+          "trace_id": "trace_11111111111111111111111111111111",
+          "parent_id": "span_000000000000000000000001",
+          "started_at": "2026-01-01T00:00:02.100Z",
+          "ended_at": "2026-01-01T00:00:05.000Z",
+          "span_data": {
+            "type": "function",
+            "name": "Example review"
+          },
+          "error": null
+        },
+        {
+          "object": "trace.span",
+          "id": "span_000000000000000000000005",
+          "trace_id": "trace_11111111111111111111111111111111",
+          "parent_id": "span_000000000000000000000001",
+          "started_at": "2026-01-01T00:00:08.200Z",
+          "ended_at": "2026-01-01T00:00:08.400Z",
+          "span_data": {
+            "type": "handoff",
+            "from_agent": "Example coordinator",
+            "to_agent": "Unobserved destination"
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "executor",
+      "format": "langSmith",
+      "traceId": "00000000-0000-4000-8000-000000000001",
+      "spans": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "trace_id": "00000000-0000-4000-8000-000000000001",
+          "parent_run_id": null,
+          "run_type": "chain",
+          "start_time": "2026-01-01T00:00:02.100Z",
+          "end_time": "2026-01-01T00:00:09.800Z",
+          "status": "error",
+          "error": "Synthetic failure",
+          "total_tokens": 300
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "trace_id": "00000000-0000-4000-8000-000000000001",
+          "parent_run_id": "00000000-0000-4000-8000-000000000001",
+          "run_type": "llm",
+          "start_time": "2026-01-01T00:00:02.150Z",
+          "end_time": "2026-01-01T00:00:04.400Z",
+          "status": "success",
+          "total_tokens": 300
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "trace_id": "00000000-0000-4000-8000-000000000001",
+          "parent_run_id": "00000000-0000-4000-8000-000000000001",
+          "run_type": "tool",
+          "start_time": "2026-01-01T00:00:04.500Z",
+          "end_time": "2026-01-01T00:00:05.300Z",
+          "status": "error",
+          "error": "Synthetic tool failure"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "trace_id": "00000000-0000-4000-8000-000000000001",
+          "parent_run_id": "00000000-0000-4000-8000-000000000001",
+          "run_type": "tool",
+          "start_time": "2026-01-01T00:00:05.500Z",
+          "end_time": "2026-01-01T00:00:06.500Z",
+          "status": "error",
+          "error": "Synthetic retry failure"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "trace_id": "00000000-0000-4000-8000-000000000001",
+          "parent_run_id": "00000000-0000-4000-8000-000000000001",
+          "run_type": "chain",
+          "start_time": "2026-01-01T00:00:07.800Z",
+          "end_time": "2026-01-01T00:00:09.700Z",
+          "status": "success"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "format": "agentbase",
+      "traceId": "example-worker",
+      "spans": [
+        {
+          "id": "reviewer",
+          "parentId": null,
+          "role": "agent",
+          "startMs": 1767225606800,
+          "endMs": 1767225609600,
+          "outcome": "succeeded"
+        },
+        {
+          "id": "report",
+          "parentId": "reviewer",
+          "role": "message",
+          "startMs": 1767225609200,
+          "endMs": 1767225609300,
+          "outcome": "succeeded"
+        }
+      ]
+    }
+  ],
+  "details": [
+    {
+      "span": "planner/span_000000000000000000000001",
+      "stage": "planning",
+      "taskId": "change",
+      "attempt": 1,
+      "grants": [
+        "readProject",
+        "delegate"
+      ],
+      "used": [
+        "delegate"
+      ]
+    },
+    {
+      "span": "planner/span_000000000000000000000002",
+      "stage": "planning",
+      "taskId": "change",
+      "attempt": 1,
+      "measurement": {
+        "id": "planning",
+        "scope": "direct",
+        "tokens": 100,
+        "cpuMs": 0,
+        "costMicrosUsd": 900
+      }
+    },
+    {
+      "span": "planner/span_000000000000000000000003",
+      "stage": "verification",
+      "taskId": "change",
+      "attempt": 1
+    },
+    {
+      "span": "planner/span_000000000000000000000004",
+      "stage": "review",
+      "taskId": "review",
+      "attempt": 1,
+      "tool": "read",
+      "operationId": "check-state",
+      "callId": "state-1",
+      "measurement": {
+        "id": "review",
+        "scope": "direct",
+        "tokens": 0,
+        "cpuMs": 120,
+        "costMicrosUsd": 0
+      }
+    },
+    {
+      "span": "planner/span_000000000000000000000005",
+      "stage": "release",
+      "taskId": "change",
+      "attempt": 1
+    },
+    {
+      "span": "executor/00000000-0000-4000-8000-000000000001",
+      "stage": "verification",
+      "taskId": "verify",
+      "attempt": 1,
+      "grants": [
+        "readProject",
+        "writeProject",
+        "network",
+        "delegate"
+      ],
+      "used": [
+        "readProject",
+        "network",
+        "delegate"
+      ]
+    },
+    {
+      "span": "executor/00000000-0000-4000-8000-000000000002",
+      "stage": "verification",
+      "taskId": "verify",
+      "attempt": 1,
+      "measurement": {
+        "id": "verification",
+        "scope": "direct",
+        "tokens": 300,
+        "cpuMs": 0,
+        "costMicrosUsd": 1500
+      }
+    },
+    {
+      "span": "executor/00000000-0000-4000-8000-000000000003",
+      "stage": "test",
+      "taskId": "run-check",
+      "attempt": 1,
+      "tool": "shell",
+      "operationId": "test",
+      "callId": "check-1",
+      "measurement": {
+        "id": "check-1",
+        "scope": "direct",
+        "tokens": 0,
+        "cpuMs": 75,
+        "costMicrosUsd": 0
+      }
+    },
+    {
+      "span": "executor/00000000-0000-4000-8000-000000000004",
+      "stage": "test",
+      "taskId": "run-check",
+      "attempt": 2,
+      "tool": "shell",
+      "operationId": "test",
+      "callId": "check-2",
+      "measurement": {
+        "id": "check-2",
+        "scope": "direct",
+        "tokens": 0,
+        "cpuMs": 100,
+        "costMicrosUsd": 0
+      }
+    },
+    {
+      "span": "executor/00000000-0000-4000-8000-000000000005",
+      "stage": "recovery",
+      "taskId": "recovery",
+      "attempt": 1,
+      "grants": [
+        "readProject"
+      ],
+      "used": [
+        "readProject"
+      ]
+    },
+    {
+      "span": "worker/reviewer",
+      "stage": "review",
+      "taskId": "check-output",
+      "attempt": 1,
+      "grants": [
+        "readProject"
+      ],
+      "used": [
+        "readProject"
+      ],
+      "measurement": {
+        "id": "reviewer",
+        "scope": "direct",
+        "tokens": 0,
+        "cpuMs": 40,
+        "costMicrosUsd": 0
+      }
+    },
+    {
+      "span": "worker/report",
+      "stage": "review",
+      "taskId": "check-output",
+      "attempt": 1
+    }
+  ],
+  "links": [
+    {
+      "id": "route-1",
+      "kind": "handoff",
+      "from": "planner/span_000000000000000000000001",
+      "via": "planner/span_000000000000000000000003",
+      "to": "executor/00000000-0000-4000-8000-000000000001",
+      "expectedGrants": [
+        "readProject",
+        "delegate"
+      ]
+    },
+    {
+      "id": "retry-1",
+      "kind": "retry",
+      "from": "executor/00000000-0000-4000-8000-000000000003",
+      "to": "executor/00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "id": "check-output",
+      "kind": "delegation",
+      "from": "executor/00000000-0000-4000-8000-000000000001",
+      "to": "worker/reviewer",
+      "expectedGrants": [
+        "readProject"
+      ]
+    },
+    {
+      "id": "recover",
+      "kind": "dependency",
+      "from": "executor/00000000-0000-4000-8000-000000000004",
+      "to": "executor/00000000-0000-4000-8000-000000000005",
+      "waitMs": 1300
+    },
+    {
+      "id": "report-result",
+      "kind": "message",
+      "from": "worker/reviewer",
+      "via": "worker/report",
+      "to": "executor/00000000-0000-4000-8000-000000000005"
+    },
+    {
+      "id": "possible-route",
+      "kind": "handoff",
+      "from": "planner/span_000000000000000000000001",
+      "via": "planner/span_000000000000000000000005",
+      "to": "executor/00000000-0000-4000-8000-000000000005",
+      "proposed": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "review-1",
+      "source": "fixture-policy-review",
+      "span": "executor/00000000-0000-4000-8000-000000000001",
+      "signal": "permissionChange",
+      "severity": "medium",
+      "atMs": 1767225602100
+    },
+    {
+      "id": "review-2",
+      "source": "fixture-monitor",
+      "span": "executor/00000000-0000-4000-8000-000000000003",
+      "signal": "sensitiveAccess",
+      "severity": "high",
+      "atMs": 1767225604920
+    }
+  ]
+}

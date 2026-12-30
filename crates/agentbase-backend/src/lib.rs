@@ -25,6 +25,7 @@ pub mod registry;
 mod replacement;
 pub mod settings;
 pub mod storage;
+pub mod traces;
 
 use serde::{Deserialize, Serialize};
 

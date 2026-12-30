@@ -197,14 +197,17 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 4.1 Relationships and delegation
 
-- [ ] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
+- [x] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
+  - The [v1 identity contract](trace-format.md) and [Rust suite](../crates/agentbase-backend/tests/traces.rs) cover namespace isolation, distinct attempts, concurrent branches, cyclic or missing parents and skew. Source names never identify recipients.
 - [ ] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
 - [ ] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.
 
 ### 4.2 System analysis
 
-- [ ] **4.21** Detect stalls, repeated failures, redundant tool calls and coordination bottlenecks. Include an expected retry and a legitimately slow task as controls.
-- [ ] **4.22** Aggregate duration, tool usage, resources and cost without double-counting parallel or nested work. Label incomplete totals and distinguish elapsed time from summed work.
+- [x] **4.21** Detect stalls, repeated failures, redundant tool calls and coordination bottlenecks. Include an expected retry and a legitimately slow task as controls.
+  - [Diagnostic controls](../crates/agentbase-backend/tests/traces.rs) distinguish slow work from stalls, expected retries from repeated failure, repeated operations from replay and measured waiting from an apparent gap.
+- [x] **4.22** Aggregate duration, tool usage, resources and cost without double-counting parallel or nested work. Label incomplete totals and distinguish elapsed time from summed work.
+  - The [12-span fixture](../packages/frontend/src/lib/examples/workflow.json) yields 10,000 ms elapsed, 14,900 ms summed work and 400 tokens after nested reports. [Tests](../crates/agentbase-backend/tests/traces.rs) cover duplicated and conflicting amounts, zero, missing metrics, partial totals and child intervals without a timed parent.
 
 ### 4.3 System security
 
@@ -214,7 +217,8 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 ### 4.4 Open integrations and team deployment
 
 - [ ] **4.41** Document versioned ingestion and query APIs, authentication, third-party security events, replay behavior and OpenTelemetry mappings. Publish synthetic conformance fixtures.
-- [ ] **4.42** Validate a second independent integration against the contract. Test schema evolution and graceful handling of unknown fields.
+- [x] **4.42** Validate a second independent integration against the contract. Test schema evolution and graceful handling of unknown fields.
+  - [Agents SDK, LangSmith and OTLP projections](trace-format.md#sources) passed the [synthetic conformance suite](../crates/agentbase-backend/tests/traces.rs) including additive fields, unsupported versions and trace ID mismatch. This covers file formats only.
 - [ ] **4.43** Before shared deployment, define identity, project isolation, authorization, administrative ownership, audit access and retention choices. Test cross-project denial, export, deletion and recovery.
 - [ ] **Exit 4** Have a team reconstruct a cross-runtime failure and a delegation-related incident in two orchestration ecosystems. Confirm the evidence, unknowns and access boundaries without AgentBase controlling execution.
 
