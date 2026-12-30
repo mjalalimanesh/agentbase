@@ -20,7 +20,7 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 - [x] **0.6** Capture synthetic project and home fixtures for native and shared directories, overrides, symlinks, malformed input, duplicate paths and missing files. Add an explicit regression for shared configuration being mistaken for an installed or active agent.
   - [Shared fixtures](../scripts/lib/fixtures.mjs) and the inventory test pin legacy path matching. Rust tests in [lib.rs](../crates/agentbase-backend/src/lib.rs) keep installation and session status unknown.
 - [x] **0.7** Record contracts for CLI startup, authentication, project selection, API errors and WebSocket events. Smoke-test skills, store, matrix, plugins, memories, instructions and MCP without real downloads or credentials.
-  - [CLI contract tests](../scripts/test-contracts.mjs) and [Chromium workflows](../scripts/test-browser.mjs) passed against a temporary home. See the [contract](verification.md#legacy-contract-held-by-the-cli-suite).
+  - [CLI contract tests](../scripts/test-contracts.mjs) and [Chromium workflows](../scripts/test-browser.mjs) passed against a temporary home. See the [contract](verification.md#source-cli-checks).
 - [x] **0.8** Set up repeatable checks for Rust formatting, Clippy, tests, TypeScript and the regression harness. Document how to reproduce failures locally.
   - [Reproduction guide](verification.md) verified with `npm run verify` on Linux.
 - [x] **Exit 0** Demonstrate the current workflows in isolated homes and keep their expected outputs available for Rust parity checks.

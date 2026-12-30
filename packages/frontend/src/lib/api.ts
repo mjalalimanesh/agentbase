@@ -16,40 +16,43 @@ function projectEndpoint(project: string, suffix: string) {
 
 let authToken: string | null = null;
 
-export function setAuthToken(token: string) {
-  authToken = token;
-}
+let pending: Promise<void> | undefined;
 
 export function getAuthToken(): string | null {
   return authToken;
 }
 
-export async function initAuth(): Promise<void> {
-  try {
-    const { token } = await request<{ token: string }>("/api/auth/token");
-    setAuthToken(token);
-  } catch (err) {
-    console.warn("Failed to fetch auth token", err);
+export function initAuth(): Promise<void> {
+  if (!pending) {
+    pending = fetch("/api/auth/token", {
+      mode: "same-origin", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+      headers: { "x-agentbase-client": "browser" },
+    }).then(async response => {
+      if (!response.ok) throw new Error();
+      const { token } = await response.json();
+      if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) throw new Error();
+      authToken = token;
+    }).catch(() => {
+      authToken = null;
+    }).finally(() => { pending = undefined; });
   }
+  return pending;
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(path: string, options?: RequestInit, retry = true): Promise<T> {
   const headers: Record<string, string> = {
     ...(options?.body !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(options?.headers as Record<string, string> | undefined),
   };
-  if (authToken) {
-    headers["x-skillhub-token"] = authToken;
-  }
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
+  const credential = authToken;
+  if (credential) headers["x-skillhub-token"] = credential;
+  const res = await fetch(`${BASE}${path}`, { ...options, headers, mode: "same-origin", redirect: "error" });
   if (!res.ok) {
-    if (
-      res.status === 401 &&
-      !authToken &&
-      path !== "/api/auth/token"
-    ) {
-      await initAuth();
-      if (authToken) return request(path, options);
+    // Only the pre-handler guard sets this marker. Never replay a write for
+    // a downstream authentication error or an ambiguous network failure.
+    if (retry && res.status === 401 && res.headers.get("X-AgentBase-Auth") === "required") {
+      if (credential === authToken) await initAuth();
+      if (authToken && authToken !== credential) return request(path, options, false);
     }
     const err = await res.json().catch(() => ({ error: res.statusText }));
     const detail = err.detail ? `: ${String(err.detail).slice(0, 300)}` : "";

@@ -1,5 +1,4 @@
 import { consumeReview, review, reviewable, publicServer } from "../services/mcp-review.js";
-import { requireLocal } from "../services/local-access.js";
 import type { FastifyInstance } from "fastify";
 import { getMcpServersWithConfig } from "../services/mcp-scanner.js";
 import {
@@ -25,7 +24,6 @@ function stringMap(value: unknown): Record<string, string> | undefined {
 }
 
 export default async function mcpRoutes(app: FastifyInstance) {
-  app.addHook("onRequest", requireLocal);
   app.setErrorHandler((_error, _request, reply) => reply.code(503).send({ error: "MCP operation unavailable" }));
   app.get("/api/mcp", async (request) => {
     const { agent } = request.query as { agent?: string };

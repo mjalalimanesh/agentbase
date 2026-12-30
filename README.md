@@ -136,23 +136,19 @@ Frontend on `:5173`, backend on `:3742`; Vite proxies `/api` and `/ws`.
 
 ## Authentication
 
-SkillHub binds to `127.0.0.1` and protects every API endpoint with a token generated on first run and stored at `~/.skillhub/token` (mode `0600`).
+This source checkout accepts loopback connections only. The UI requests a temporary credential from the local server on its own origin. Local API clients can use the owner credential in `~/.skillhub/token` (mode `0600`). Keep it out of URLs and logs. The browser never receives the owner credential. Progress sockets authenticate before receiving events.
 
-- Every `/api/*` request (except `/api/auth/token` and `/api/health`) requires the header `x-skillhub-token: <token>`
-- WebSocket connections pass the token in the query string: `/ws?token=<token>`
-- In this source checkout, the server keeps the token out of startup output
-
-This guards against malicious sites reaching the local server, since CORS does not block raw WebSocket or non-browser requests.
+Use AgentBase on a trusted single-user machine. A native client on the same machine can supply browser headers. See [local access](docs/rust-backend.md#local-access) for the exact boundaries, API requirements and troubleshooting.
 
 ## Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `3742` | Backend listen port |
-| `HOST` | `127.0.0.1` | Backend bind address |
+| `HOST` | `127.0.0.1` | Loopback backend bind address |
 | `SKILLHUB_FRONTEND_DIST` | `../../frontend/dist` | Override the production frontend build path |
 | `SKILLHUB_SKILLS_VERSION` | — | Pin the `skills` CLI version used via `npx` |
-| `SKILLHUB_LOG` | off | Enable request logging (`1` for info, or a pino level) |
+| `SKILLHUB_LOG` | off | Enable method and status logging (`1` for info, or a pino level) |
 
 ## Tech Stack
 

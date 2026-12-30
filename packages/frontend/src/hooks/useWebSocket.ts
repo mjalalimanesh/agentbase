@@ -1,52 +1,53 @@
 import { useEffect, useRef } from "react";
 import { useAppStore } from "@/stores/app";
-import { getAuthToken } from "@/lib/api";
+import { getAuthToken, initAuth } from "@/lib/api";
 import type { WSProgressEvent } from "@/lib/types";
 
 export function useWebSocket() {
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout>>(null);
   const { addProgress, setWsConnected } = useAppStore();
 
   useEffect(() => {
     let unmounted = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
-    function connect() {
+    async function connect() {
+      if (!getAuthToken()) await initAuth();
+      if (unmounted) return;
       const token = getAuthToken();
       if (!token) {
-        reconnectTimer.current = setTimeout(connect, 1000);
+        retry = setTimeout(connect, 3000);
         return;
       }
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const host = window.location.host;
-      const ws = new WebSocket(
-        `${protocol}//${host}/ws?token=${encodeURIComponent(token)}`
-      );
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
       wsRef.current = ws;
-
-      ws.onopen = () => setWsConnected(true);
-      ws.onclose = () => {
+      ws.onopen = () => ws.send(token);
+      ws.onclose = async event => {
+        if (unmounted) return;
         setWsConnected(false);
-        if (!unmounted) {
-          reconnectTimer.current = setTimeout(connect, 3000);
-        }
+        if (event.code === 1008 && getAuthToken() === token) await initAuth();
+        if (!unmounted) retry = setTimeout(connect, 3000);
       };
-      ws.onmessage = (event) => {
+      ws.onmessage = event => {
+        if (unmounted) return;
         try {
-          const data = JSON.parse(event.data) as WSProgressEvent;
-          addProgress(data);
+          const data = JSON.parse(event.data) as WSProgressEvent | { type: "connected" };
+          if (data.type === "connected") setWsConnected(true);
+          else addProgress(data);
         } catch {}
       };
     }
 
-    connect();
+    void connect();
 
     return () => {
       unmounted = true;
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+      if (retry) clearTimeout(retry);
       wsRef.current?.close();
+      setWsConnected(false);
     };
-  }, []);
+  }, [addProgress, setWsConnected]);
 
   return wsRef;
 }

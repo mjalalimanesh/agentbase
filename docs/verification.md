@@ -41,12 +41,12 @@ For session context, `cargo test --workspace --locked --test origin` uses synthe
 
 The [pilot](pilot.md) runs in a disposable home on Linux. The suites verify scoring and the local browser worksheet. Browser automation supplies no participant data.
 
-## Legacy contract held by the CLI suite
+## Source CLI checks
 
 - `node packages/backend/dist/index.js` uses HOST and PORT, defaulting to 127.0.0.1 and 3742. It writes a PID under the isolated home and removes it on SIGTERM. Production serves the frontend and SPA fallback on non-API paths. Unknown API paths return 404.
-- A loopback bind rejects foreign Host headers with 403. Only health and the legacy token bootstrap are public under /api. Use the existing x-skillhub-token header for other routes. Missing or invalid credentials return 401. The generated token file is mode 0600 on Unix. Never paste startup output into a report.
+- The [authentication checks](../scripts/test-auth.mjs) verify loopback access, host and origin checks, file permissions, credential rotation and omitted request details. The [browser test](../scripts/test-auth-browser.mjs) checks loading, refusal, renewal, socket URLs and downstream write errors. See [local access](rust-backend.md#local-access).
 - Projects are immediate child directories with files, subject to skips and a 200-project limit. The path-derived ID selects project content. Duplicate configured roots can repeat legacy results. A matching project skill takes precedence over a same-name global skill when selected. Without a project, lookup tries the global copy first.
 - Skills and agents supply the compatibility matrix. Installed plugins, memories, instructions and MCP declarations are independent requests. The fixture locks in 400 for missing paths, 403 for a disallowed path and 404 for missing records. Older scanners can silently skip malformed files. Store requests use mocked search, trending and curated data.
-- The existing /ws handshake requires the legacy token query parameter. The test observes connected, remove and done with progress 100. These events describe application operations. Never infer a runtime action, load or live session from them.
+- The /ws feed requires an approved origin and a credential as its first message. Query strings are refused. The test observes connected, remove and done with progress 100. These events describe application operations. Never infer a runtime action, load or live session from them.
 
 The [recorded baseline](plan.md#phase-0--completed-baseline) includes a Node 22 failure when copying a staged DeepSeek bundle onto the directory reserved by the installer. The regression suite now requires successful copies, a single winner for concurrent installs, refusal of existing and late symlink targets, cleanup on failure and no remaining staging directories. Windows batch behavior needs a separate Windows run.

@@ -17,15 +17,23 @@ export async function withCli({ env, root, home }, run, options = {}, launch = [
   const { port } = listener.address();
   await new Promise(resolve => listener.close(resolve));
   const base = 'http://127.0.0.1:' + port;
-  // Deliberately exclude parent credentials, real CLI paths and startup output.
+  // Never forward parent credentials or startup logs. A dedicated privacy
+  // check can assert on synthetic process output without printing it.
+  const capture = options.SKILLHUB_LOG === '1';
   const child = spawn(process.execPath, ['--import', mocks, ...launch], {
-    cwd: root, stdio: 'ignore',
+    cwd: root, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'ignore',
     env: {
       ...env, ...options, PATH: root, HOST: '127.0.0.1', PORT: String(port),
       ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}),
     },
   });
   const exited = once(child, 'exit');
+  let output = '';
+  if (capture) {
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', data => { if (output.length < 100000) output += data; });
+    }
+  }
   const pidFile = join(home, '.skillhub/server.pid');
   try {
     for (let i = 0; i < 200; i++) {
@@ -49,7 +57,7 @@ export async function withCli({ env, root, home }, run, options = {}, launch = [
       assert.equal(response.status, status, method + ' ' + path);
       return response.json();
     }
-    await run({ base, request, token, pidFile });
+    await run({ base, request, token, pidFile, output: () => output });
   } finally {
     if (child.exitCode === null) child.kill('SIGTERM');
     const timer = setTimeout(() => child.kill('SIGKILL'), 5000);

@@ -1,8 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { AgentBaseError, agentBaseOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
 
-import { requireLocal } from "../services/local-access.js";
-
 const path = "/api/agentbase/projects/:id";
 type ProjectRequest = FastifyRequest<{ Params: { id: string } }>;
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
@@ -19,9 +17,6 @@ async function run(request: ProjectRequest, reply: FastifyReply, operation: Proj
 }
 
 export default async function agentbaseRoutes(app: FastifyInstance) {
-  // This plugin inherits the existing Host and x-skillhub-token checks. New
-  // endpoints remain local even when the legacy server is explicitly shared.
-  app.addHook("onRequest", requireLocal);
 
   app.get("/api/agentbase/activity", async (_req, reply) => {
     try { return await agentBaseOverview("activity"); }

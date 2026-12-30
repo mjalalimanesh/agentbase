@@ -14,7 +14,7 @@ await isolatedHome(async fixture => {
   await withCli(fixture, async ({ base, request, token }) => {
     const publicGet = path => request(path, { auth: false });
     assert.equal((await publicGet('/api/health')).status, 'ok');
-    assert.ok((await publicGet('/api/auth/token')).token === token);
+    await request('/api/auth/token', { auth: false, status: 403 });
     if (process.platform !== 'win32') {
       assert.equal((await stat(join(home, '.skillhub'))).mode & 0o777, 0o700);
       assert.equal((await stat(join(home, '.skillhub/token'))).mode & 0o777, 0o600);
@@ -70,7 +70,8 @@ await isolatedHome(async fixture => {
     const wsUrl = base.replace('http:', 'ws:') + '/ws';
     const denied = new WebSocket(wsUrl + '?token=invalid');
     await once(denied, 'error', { signal: AbortSignal.timeout(5000) });
-    const client = new WebSocket(wsUrl + '?token=' + encodeURIComponent(token));
+    const client = new WebSocket(wsUrl, { origin: base });
+    client.on('open', () => client.send(token));
     const events = [];
     client.on('message', data => events.push(JSON.parse(data)));
     try {
