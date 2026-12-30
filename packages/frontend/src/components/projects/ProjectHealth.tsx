@@ -1,29 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, ShieldCheck, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { layerName, type CodexField, type Rule } from "@/lib/agentbase";
-import { authName, runtimeName, type Health, type Finding, type HealthCheck } from "@/lib/health";
+import { authName, guidance, runtimeName, type Health, type Finding } from "@/lib/health";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-
-const guidance: Record<HealthCheck, [string, string]> = {
-  credential: ["Possible inline credential", "A value resembles a credential. Inspect it locally. If it is real, check who could read it, rotate it if exposed and use an environment reference where supported."],
-  cleartext: ["Unencrypted remote MCP address", "A non-loopback address uses HTTP or WS. Data could travel without transport encryption. Verify the endpoint and use a protected transport."],
-  malformedServer: ["Unsupported MCP declaration", "The transport or options could not be interpreted reliably. Check the server type, command and URL in the source."],
-  overlappingName: ["MCP name in several layers", "Compare the declarations in each scope. Trust settings and runtime precedence may determine which one loads."],
-  missingDependency: ["Script missing at project root", "Check the script path and runtime working directory. A file elsewhere may still resolve at launch."],
-  unreadableDependency: ["Cannot verify script", "The target may be inaccessible, linked or too large. Check it locally before enabling the declaration."],
-  permissionConflict: ["Competing permission rules", "The same rule text has multiple policies. Compare the matching layers and review any managed restrictions."],
-  wideAllow: ["Broad allow rule", "The rule has no recognized restriction or uses a broad wildcard. Check whether a narrower tool pattern is sufficient."],
-  unrestrictedSandbox: ["Full access declared", "Review the file layer that requests full access. Managed policy or a launch option can change the actual sandbox."],
-  mixedModels: ["Multiple permission models", "A permission profile and legacy sandbox options were both found. Resolve the overlap before relying on either."],
-  duplicateSkill: ["Duplicate skill content", "Two distinct skill files have identical bytes. Compare both sets of consumers before consolidating them."],
-  brokenLink: ["Broken skill reference", "A link could not resolve. Check scan gaps in Skill sources for the affected path."],
-  possibleInstructionConflict: ["Possible instruction conflict", "Opposing always and never lines share the same wording. Review their context and scope. One source may override the other."],
-};
 
 const severity = { high: "danger", medium: "warning", low: "default" } as const;
 const transport = { tls: "TLS URL", cleartext: "Cleartext URL", stdio: "Local command", loopback: "Loopback URL", unknown: "Unknown transport" };
@@ -40,7 +24,11 @@ function SourceLink({ item }: { item: Finding }) {
 function Findings({ report }: { report: Health }) {
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState(false);
-  const items = report.findings.filter(f => filter === "all" || f.severity === filter);
+  const [params] = useSearchParams();
+  const reference = params.get("finding");
+  const match = (item: Finding) => reference === item.reference && (!params.get("check") || params.get("check") === item.check);
+  const items = report.findings.filter(f => filter === "all" || f.severity === filter)
+    .sort((a, b) => Number(match(b)) - Number(match(a)));
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap gap-3 items-center justify-between">
@@ -51,11 +39,12 @@ function Findings({ report }: { report: Health }) {
           {Object.keys(severity).map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)} · {report.findings.filter(f => f.severity === s).length}</option>)}
         </select>
       </div>
+      {reference && !items.some(match) && <p className="text-xs text-warning">This finding has changed or is unavailable in the current scan.</p>}
       {report.truncated && <p className="text-xs text-ink-muted">Showing the first 300 findings by severity.</p>}
       <Card className="divide-y divide-line p-0 text-sm">
         {!items.length && <p className="px-4 py-3 text-ink-muted">{filter === "all" ? "No matches in the checked files. Unobserved access is still unknown." : "No matches at this severity."}</p>}
         {items.slice(0, expanded ? undefined : 5).map((item, i) => (
-          <details className="group [overflow-wrap:anywhere]" key={item.check + item.reference + i}>
+          <details open={match(item) || undefined} className="group [overflow-wrap:anywhere]" key={item.check + item.reference + i}>
             <summary className="cursor-pointer flex items-center gap-3 px-4 py-3 hover:bg-raised/50">
               <Badge variant={severity[item.severity]} className="capitalize">{item.severity}</Badge>
               <span className="flex-1 min-w-0">

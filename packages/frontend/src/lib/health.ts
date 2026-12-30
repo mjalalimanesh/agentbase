@@ -94,3 +94,19 @@ export function factValue(fact: Fact | null) {
 
 export const runtimeName = { codex: "Codex", "claude-code": "Claude Code" };
 export const authName = { environment: "Environment reference", header: "Auth header", embedded: "Inline value", oAuthHint: "OAuth hint" };
+
+export const guidance: Record<HealthCheck, [string, string]> = {
+  credential: ["Possible inline credential", "A value resembles a credential. Inspect it locally. If it is real, check who could read it, rotate it if exposed and use an environment reference where supported."],
+  cleartext: ["Unencrypted remote MCP address", "A non-loopback address uses HTTP or WS. Data could travel without transport encryption. Verify the endpoint and use a protected transport."],
+  malformedServer: ["Unsupported MCP declaration", "The transport or options could not be interpreted reliably. Check the server type, command and URL in the source."],
+  overlappingName: ["MCP name in several layers", "Compare the declarations in each scope. Trust settings and runtime precedence may determine which one loads."],
+  missingDependency: ["Script missing at project root", "Check the script path and runtime working directory. A file elsewhere may still resolve at launch."],
+  unreadableDependency: ["Cannot verify script", "The target may be inaccessible, linked or too large. Check it locally before enabling the declaration."],
+  permissionConflict: ["Competing permission rules", "The same rule text has multiple policies. Compare the matching layers and review any managed restrictions."],
+  wideAllow: ["Broad allow rule", "The rule has no recognized restriction or uses a broad wildcard. Check whether a narrower tool pattern is sufficient."],
+  unrestrictedSandbox: ["Full access declared", "Review the file layer that requests full access. Managed policy or a launch option can change the actual sandbox."],
+  mixedModels: ["Multiple permission models", "A permission profile and legacy sandbox options were both found. Resolve the overlap before relying on either."],
+  duplicateSkill: ["Duplicate skill content", "Two distinct skill files have identical bytes. Compare both sets of consumers before consolidating them."],
+  brokenLink: ["Broken skill reference", "A link could not resolve. Check scan gaps in Skill sources for the affected path."],
+  possibleInstructionConflict: ["Possible instruction conflict", "Opposing always and never lines share the same wording. Review their context and scope. One source may override the other."],
+};

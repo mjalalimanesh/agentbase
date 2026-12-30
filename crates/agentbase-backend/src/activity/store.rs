@@ -148,80 +148,9 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        prune(&tx, now)?;
-        let permission = consent(&tx)?;
-        let rows = tx
-            .prepare(
-                "SELECT e.id, e.snapshot_id, s.observed_at, e.conflict, e.payload, e.generation
-            FROM events e LEFT JOIN snapshots s ON s.id = e.snapshot_id ORDER BY e.id DESC",
-            )?
-            .query_map([], |r| {
-                Ok((
-                    r.get(0)?,
-                    r.get(1)?,
-                    r.get(2)?,
-                    r.get(3)?,
-                    r.get::<_, String>(4)?,
-                    r.get(5)?,
-                ))
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
+        let activity = read(&tx, &self.workspace, now)?;
         tx.commit()?;
-        let mut entries = Vec::with_capacity(rows.len());
-        for (id, snapshot_id, snapshot_at, conflict, payload, generation) in rows {
-            let event: Event = serde_json::from_str(&payload)?;
-            if event.session.workspace != self.workspace {
-                return Err(StoreError::WrongWorkspace);
-            }
-            if event.version != 1 {
-                return Err(StoreError::Schema);
-            }
-            entries.push(Entry {
-                generation,
-                id,
-                snapshot_id,
-                snapshot_at,
-                conflict,
-                event,
-            });
-        }
-        let mut groups = BTreeMap::<&SessionId, Vec<&Entry>>::new();
-        for entry in &entries {
-            groups
-                .entry(&entry.event.session.id)
-                .or_default()
-                .push(entry);
-        }
-        let mut sessions = Vec::with_capacity(groups.len());
-        for group in groups.values() {
-            let mut state =
-                summarize(group.iter().map(|entry| &entry.event), now).ok_or(StoreError::Schema)?;
-            if group.iter().any(|e| e.conflict) {
-                state.conflict = true;
-                state.status = Status::Unknown;
-            }
-            if (!permission.enabled
-                || group
-                    .iter()
-                    .max_by_key(|e| e.event.sequence)
-                    .is_some_and(|last| last.generation != permission.generation))
-                && matches!(
-                    state.status,
-                    Status::Running | Status::Waiting | Status::Idle
-                )
-            {
-                state.status = Status::Unknown;
-                state.disconnected = true;
-            }
-            sessions.push(state);
-        }
-        sessions.sort_by_key(|state| std::cmp::Reverse(state.last_at));
-        Ok(Activity {
-            consent: permission,
-            observed_at: now,
-            entries,
-            sessions,
-        })
+        Ok(activity)
     }
 
     /// Delete through the reviewed receipt ID. A racing arrival with a larger ID survives.
@@ -282,6 +211,88 @@ pub fn overview(
         total,
         running,
         attention,
+        sessions,
+    })
+}
+
+// Keep the event list and its snapshot links in one transaction when reading
+// or acknowledging inbox evidence.
+pub(crate) fn read(
+    tx: &Transaction<'_>,
+    workspace: &crate::model::Workspace,
+    now: u64,
+) -> Result<Activity, StoreError> {
+    prune(tx, now)?;
+    let permission = consent(tx)?;
+    let rows = tx
+        .prepare(
+            "SELECT e.id, e.snapshot_id, s.observed_at, e.conflict, e.payload, e.generation
+            FROM events e LEFT JOIN snapshots s ON s.id = e.snapshot_id ORDER BY e.id DESC",
+        )?
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get::<_, String>(4)?,
+                r.get(5)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut entries = Vec::with_capacity(rows.len());
+    for (id, snapshot_id, snapshot_at, conflict, payload, generation) in rows {
+        let event: Event = serde_json::from_str(&payload)?;
+        if event.session.workspace != *workspace {
+            return Err(StoreError::WrongWorkspace);
+        }
+        if event.version != 1 {
+            return Err(StoreError::Schema);
+        }
+        entries.push(Entry {
+            generation,
+            id,
+            snapshot_id,
+            snapshot_at,
+            conflict,
+            event,
+        });
+    }
+    let mut groups = BTreeMap::<&SessionId, Vec<&Entry>>::new();
+    for entry in &entries {
+        groups
+            .entry(&entry.event.session.id)
+            .or_default()
+            .push(entry);
+    }
+    let mut sessions = Vec::with_capacity(groups.len());
+    for group in groups.values() {
+        let mut state =
+            summarize(group.iter().map(|entry| &entry.event), now).ok_or(StoreError::Schema)?;
+        if group.iter().any(|e| e.conflict) {
+            state.conflict = true;
+            state.status = Status::Unknown;
+        }
+        if (!permission.enabled
+            || group
+                .iter()
+                .max_by_key(|e| e.event.sequence)
+                .is_some_and(|last| last.generation != permission.generation))
+            && matches!(
+                state.status,
+                Status::Running | Status::Waiting | Status::Idle
+            )
+        {
+            state.status = Status::Unknown;
+            state.disconnected = true;
+        }
+        sessions.push(state);
+    }
+    sessions.sort_by_key(|state| std::cmp::Reverse(state.last_at));
+    Ok(Activity {
+        consent: permission,
+        observed_at: now,
+        entries,
         sessions,
     })
 }

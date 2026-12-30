@@ -75,7 +75,11 @@ pub fn capture(project: &Project, home: &Path, scan: &Inventory) -> Result<Snaps
     }
     let claude = settings::inspect(project, home)?;
     let mut snapshot = Snapshot::from(scan).with_permissions(&claude);
-    let mut incomplete = false;
+    let codex = codex::inspect(project, home)?;
+    let hooks = hooks::inspect(project, home)?;
+    let servers = mcp::inspect(project, home);
+    let (findings, mut incomplete, _) =
+        crate::health::evaluate(project, scan, &claude, &codex, &hooks, &servers, false);
     let mut facts = BTreeMap::new();
     let ws = &project.workspace;
     for s in claude.sources.iter().filter(|s| s.layer != Layer::User) {
@@ -102,7 +106,7 @@ pub fn capture(project: &Project, home: &Path, scan: &Inventory) -> Result<Snaps
             );
         }
     }
-    for s in codex::inspect(project, home)?
+    for s in codex
         .sources
         .into_iter()
         .filter(|s| s.layer == Layer::Project)
@@ -144,11 +148,7 @@ pub fn capture(project: &Project, home: &Path, scan: &Inventory) -> Result<Snaps
             );
         }
     }
-    for s in hooks::inspect(project, home)?
-        .sources
-        .into_iter()
-        .filter(|s| s.layer != Layer::User)
-    {
+    for s in hooks.sources.into_iter().filter(|s| s.layer != Layer::User) {
         incomplete |= failed(s.status) || s.truncated || s.gaps > 0;
         if let Some(file) = facts.get(&ws.resource(s.path)) {
             incomplete |= Some(&file.revision) != s.revision.as_ref();
@@ -177,10 +177,7 @@ pub fn capture(project: &Project, home: &Path, scan: &Inventory) -> Result<Snaps
             );
         }
     }
-    for s in mcp::inspect(project, home)
-        .into_iter()
-        .filter(|s| s.layer == Layer::Project)
-    {
+    for s in servers.into_iter().filter(|s| s.layer == Layer::Project) {
         incomplete |= failed(s.status) || s.truncated;
         for server in s.servers {
             incomplete |= server.invalid;
@@ -225,6 +222,24 @@ pub fn capture(project: &Project, home: &Path, scan: &Inventory) -> Result<Snaps
             Err(e) => incomplete |= e.kind() != ErrorKind::NotFound,
         }
     }
+    // Instruction text is independently classified. Keep this projection
+    // only if a fresh metadata read agrees on the exact content revision.
+    snapshot.findings = Some(
+        findings
+            .iter()
+            .filter(|f| {
+                if f.family != crate::health::Family::Instructions {
+                    return true;
+                }
+                let same = facts
+                    .get(&f.reference)
+                    .is_some_and(|fact| Some(&fact.revision) == f.revision.as_ref());
+                incomplete |= !same;
+                same
+            })
+            .map(crate::health::Issue::from)
+            .collect(),
+    );
     snapshot.configuration = Some(Configuration { facts, incomplete });
     snapshot.observed_at = now_ms()?;
     Ok(snapshot)

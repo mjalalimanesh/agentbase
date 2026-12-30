@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { NavLink } from "react-router-dom";
 import {
   Activity,
+  Inbox,
   LayoutDashboard,
   Menu,
   Bot,
@@ -34,6 +35,7 @@ const sections: { label: string; items: NavItem[] }[] = [
     label: "Overview",
     items: [
       { to: "/", icon: Activity, label: "Activity" },
+      { to: "/inbox", icon: Inbox, label: "Inbox" },
       { to: "/library", icon: LayoutDashboard, label: "Library" },
       { to: "/agents", icon: Bot, label: "Agents" },
       { to: "/projects", icon: FolderOpen, label: "Projects" },

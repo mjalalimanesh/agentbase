@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { AgentBaseError, activityOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
+import { AgentBaseError, agentBaseOverview, agentBaseEnabled, projectOperation, type ProjectOperation } from "../services/agentbase.js";
 
 import { requireLocal } from "../services/local-access.js";
 
@@ -24,8 +24,24 @@ export default async function agentbaseRoutes(app: FastifyInstance) {
   app.addHook("onRequest", requireLocal);
 
   app.get("/api/agentbase/activity", async (_req, reply) => {
-    try { return await activityOverview(); }
+    try { return await agentBaseOverview("activity"); }
     catch { return reply.code(503).send({ error: "Activity unavailable" }); }
+  });
+  app.get("/api/agentbase/notices", async (_req, reply) => {
+    try { return await agentBaseOverview("notices"); }
+    catch { return reply.code(503).send({ error: "Notices unavailable" }); }
+  });
+  app.get("/api/agentbase/inbox", async (_req, reply) => {
+    try { return await agentBaseOverview("inbox"); }
+    catch { return reply.code(503).send({ error: "Inbox unavailable" }); }
+  });
+  app.get(path + "/inbox", async (req: ProjectRequest, reply) => run(req, reply, { type: "inbox" }));
+  app.post(path + "/inbox", async (req: ProjectRequest, reply) => {
+    const { change, confirm } = (req.body ?? {}) as Record<string, unknown>;
+    if (confirm !== true || !change || typeof change !== "object") {
+      return reply.code(400).send({ error: "Confirm this inbox change" });
+    }
+    return run(req, reply, { type: "updateInbox", change });
   });
   app.get(path + "/inventory", async (req: ProjectRequest, reply) => {
     if (!agentBaseEnabled) return { enabled: false };

@@ -16,7 +16,8 @@ let running = 0;
 
 export type ProjectOperation =
   | { type: "inventory" | "health" | "history" | "capture" | "settings" | "hooks" | "codexSettings" | "backups" }
-  | { type: "activity" | "context" | "settingsLayers" }
+  | { type: "activity" | "context" | "settingsLayers" | "inbox" }
+  | { type: "updateInbox"; change: unknown }
   | { type: "updatePin"; change: unknown }
   | { type: "investigate"; selection: { subject: string; baseline?: string; focus?: string } }
   | { type: "activityConsent"; enabled: boolean }
@@ -103,7 +104,7 @@ export async function projectOperation(id: string, operation: ProjectOperation) 
   return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }));
 }
 
-export async function activityOverview() {
+export async function agentBaseOverview(view: "inbox" | "activity" | "notices") {
   if (!agentBaseEnabled) return { enabled: false };
   const { projectDirs } = await loadConfig();
   const trusted = new Set(await getTrustedDirs());
@@ -111,12 +112,17 @@ export async function activityOverview() {
   const allowed = projects.filter(p => trusted.has(dirname(p.path)) &&
     projects.filter(other => other.id === p.id).length === 1);
   const roots = allowed.map(p => [dirname(p.path), p.path]);
-  const result = await runWorker(JSON.stringify({ version: 1, action: "overview", roots })) as {
+  const result = await runWorker(JSON.stringify({ version: 1, action: "overview", roots, view })) as {
     observedAt: number; rows: unknown[];
   };
   if (!Array.isArray(result.rows) || result.rows.length !== allowed.length) throw unavailable();
+  if (view === "notices") {
+    const keys = result.rows.flatMap(row => Array.isArray(row) ? row.filter(key =>
+      typeof key === "string" && /^[a-f0-9]{64}$/.test(key)) : []);
+    return { enabled: true, keys: [...new Set(keys)] };
+  }
   return {
     enabled: true, observedAt: result.observedAt, excluded: projects.length - allowed.length,
-    projects: allowed.map(({ id, name }, i) => ({ id, name, activity: result.rows[i] })),
+    projects: allowed.map(({ id, name }, i) => ({ id, name, [view]: result.rows[i] })),
   };
 }

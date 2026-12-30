@@ -65,9 +65,42 @@ pub struct Finding {
     pub related: Option<ResourceId>,
 }
 
+/// Metadata suitable for project history. No file labels, names or free text.
+/// An observation describes a declaration, never a confirmed effective grant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Issue {
+    pub check: Check,
+    pub severity: Severity,
+    pub hypothesis: bool,
+    pub runtime: Option<Runtime>,
+    pub layer: Layer,
+    pub family: Family,
+    pub reference: ResourceId,
+    pub revision: Option<RevisionId>,
+    pub related: Option<ResourceId>,
+}
+impl From<&Finding> for Issue {
+    fn from(f: &Finding) -> Self {
+        Self {
+            check: f.check,
+            severity: f.severity,
+            hypothesis: f.hypothesis,
+            runtime: f.runtime,
+            layer: f.layer,
+            family: f.family,
+            reference: f.reference.clone(),
+            revision: f.revision.clone(),
+            related: f.related.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    #[serde(skip)]
+    pub(crate) workspace: crate::model::Workspace,
     pub observed_at: u64,
     pub findings: Vec<Finding>,
     pub incomplete: bool,
@@ -226,12 +259,39 @@ fn instructions(project: &Project, out: &mut Vec<Finding>) -> bool {
 }
 
 pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
-    use Check::*;
     let inventory = inventory::scan(project)?;
     let claude = settings::inspect(project, home)?;
     let codex = codex::inspect(project, home)?;
     let hooks = hooks::inspect(project, home)?;
     let mcp = mcp::inspect(project, home);
+    let (findings, incomplete, truncated) =
+        evaluate(project, &inventory, &claude, &codex, &hooks, &mcp, true);
+    Ok(Report {
+        workspace: project.workspace.clone(),
+        observed_at: now_ms()?,
+        findings,
+        incomplete,
+        truncated,
+        mcp,
+        claude,
+        codex,
+        hooks: hooks.sources.iter().map(HookCount::from).collect(),
+    })
+}
+
+// Use the observations already collected for a snapshot. In particular,
+// don't re-read a settings file to attach findings to its earlier revision.
+pub(crate) fn evaluate(
+    project: &Project,
+    inventory: &inventory::Inventory,
+    claude: &settings::SettingsReport,
+    codex: &codex::Report,
+    hooks: &hooks::Report,
+    mcp: &[mcp::Source],
+    include_user: bool,
+) -> (Vec<Finding>, bool, bool) {
+    use Check::*;
+    let include = |layer| include_user || layer != Layer::User;
     let mut out = vec![];
     let mut partial = inventory.truncated || !inventory.gaps.is_empty();
     partial |= instructions(project, &mut out);
@@ -258,7 +318,7 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
         }
     }
     let mut rules = BTreeMap::<_, BTreeSet<Policy>>::new();
-    for s in &claude.sources {
+    for s in claude.sources.iter().filter(|s| include(s.layer)) {
         let loc = Location {
             runtime: Some(Runtime::ClaudeCode),
             source: s.path,
@@ -283,7 +343,7 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
             }
         }
     }
-    for s in &codex.sources {
+    for s in codex.sources.iter().filter(|s| include(s.layer)) {
         let loc = Location {
             runtime: Some(Runtime::Codex),
             source: s.path,
@@ -301,12 +361,16 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
         {
             out.push(loc.issue(UnrestrictedSandbox, &id, s.revision.as_ref()));
         }
-        if codex.mixed_permissions && s.layer == Layer::Project && s.status == Status::Parsed {
+        if include_user
+            && codex.mixed_permissions
+            && s.layer == Layer::Project
+            && s.status == Status::Parsed
+        {
             out.push(loc.issue(MixedModels, &id, s.revision.as_ref()));
         }
     }
-    partial |= codex.resolutions.iter().any(|r| r.incomplete);
-    for s in &hooks.sources {
+    partial |= include_user && codex.resolutions.iter().any(|r| r.incomplete);
+    for s in hooks.sources.iter().filter(|s| include(s.layer)) {
         let loc = Location {
             runtime: Some(s.runtime),
             family: Family::Hooks,
@@ -330,7 +394,7 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
             }
         }
     }
-    for s in &mcp {
+    for s in mcp.iter().filter(|s| include(s.layer)) {
         let loc = Location {
             runtime: Some(s.runtime),
             family: Family::Mcp,
@@ -343,7 +407,7 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
                 server.credential.then_some(Credential),
                 (server.transport == mcp::Transport::Cleartext).then_some(Cleartext),
                 server.invalid.then_some(MalformedServer),
-                server.overlapping.then_some(OverlappingName),
+                (include_user && server.overlapping).then_some(OverlappingName),
                 dependency(server.dependency),
             ]
             .into_iter()
@@ -357,14 +421,5 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
     out.sort_by_key(|v| (v.severity, v.check));
     let truncated = out.len() > 300;
     out.truncate(300);
-    Ok(Report {
-        observed_at: now_ms()?,
-        findings: out,
-        incomplete: partial || truncated,
-        truncated,
-        mcp,
-        claude,
-        codex,
-        hooks: hooks.sources.iter().map(HookCount::from).collect(),
-    })
+    (out, partial || truncated, truncated)
 }

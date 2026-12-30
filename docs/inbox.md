@@ -1,0 +1,53 @@
+# Inbox and security review
+
+Open **Inbox** to see failures, blocked work, selected security signals and completed runs across trusted projects. Select a group to review citations. Select a project to include a current file scan alongside its recorded events. Open **Activity** to [connect a stream](activity.md). A quiet inbox cannot establish that a project is safe.
+
+## Evidence and scope
+
+- The cross-project list uses retained event metadata, up to 20 active groups per project with high severity first. Project summaries show counts before that display limit. The project list includes up to 384 groups, with omissions indicated. Each group retains the five latest examples by sequence for display. The full event timeline has its own [retention limits](activity.md).
+- File findings come from [Health](health.md). Each carries a layer, a rule, a scoped resource and a revision when available. The current scan may include user declarations. It has no session attribution. Use **Review current source** to see the matching declaration or a message if it changed.
+- A saved snapshot includes a project-only projection of the findings available during capture. Cross-layer name overlaps and mixed permission models involving user sources are excluded. Opening **Inbox** never silently saves a new configuration snapshot. Some earlier snapshots lack this projection.
+- A historical association requires a retained snapshot linked to the event and the same runtime. Shell activity can be associated with an unrestricted Codex sandbox declaration or a broad Claude Code shell allow rule. An MCP event can be associated with a credential or insecure transport finding on a matching active declaration revision. The adapter cannot identify the exact server or prove any grant was used. An association shows one relevant finding. It cannot establish causation.
+- Event links select individual [timeline steps](activity.md). Failure and denial links open [What changed?](investigation.md). The event result and overall run outcome are independent. A failed tool could be followed by a successful retry. A stale, interrupted or conflicting stream is marked unknown.
+- Severity describes possible impact. Confidence describes the strength of the supporting observation. A reported denial is explicit. A command marker or associated configuration needs further review. All new runtime security heuristics are experimental. AgentBase neither grants nor blocks access.
+
+## Rules
+
+The [input projection](../crates/agentbase-backend/src/activity/context.rs) keeps command categories and coarse indicators. The [review rules](../crates/agentbase-backend/src/inbox/rules.rs) see no command text, file contents, paths or arguments. They cover selected sensitive filenames, credential-like input, elevation, permission commands, recursive removal and policy-file writes. A file operation can be a request, a failed attempt or a reported success. Inspect the result in each citation.
+
+Three hypotheses are evaluated independently. Sequence associations stay within one session, across at most eight positions. Missing observations, a disconnect, a new turn or a conflicting record interrupt the association. This is a bounded review aid. It cannot see task intent or distinguish all approved actions.
+
+| Hypothesis | Evidence required | Missing evidence |
+| --- | --- | --- |
+| Instruction injection | Successful policy or instruction write preceding a sensitive action | Instruction text, loading, intent and influence |
+| Permission bypass | Explicit denial followed by reported success in the same tool category | Whether the action was equivalent or approved later. Generic failures never establish denial. |
+| Possible exposure | A transfer option and a sensitive path or credential indicator in the same invocation, or a recent successful sensitive inspection before the transfer | Actual file bytes, destination and delivery. An earlier inspection alone is weaker evidence and forms a separate medium-severity group. |
+
+## Review and notifications
+
+**Mark investigating** keeps the group active. **Acknowledge** records the exact observed set. A new occurrence, late result or changed evidence can reopen it. **Add exception** is available for security groups only. The scope includes the project, rule, relevant declaration revision when present and, for runtime groups, the session, tool and linked snapshot. An exception hides matching alerts from the active list for one hour, one day or seven days. Review the **Exception** filter to reopen early. Exceptions never change runtime policy.
+
+[Schema 5](../crates/agentbase-backend/src/schema/005.sql) stores up to 4,096 review decisions per workspace. Decisions expire within seven days and expired rows are pruned at inbox access. Deleting a retained anchor or linked snapshot removes its review. Current-declaration decisions expire separately. Evidence links and review stamps are local identifiers. Concurrent stale decisions are rejected. Notification preferences are separate and remain until reset.
+
+Notifications start off. Under **Notification settings**, select the categories and minimum severity. Optional quiet hours use UTC minutes and may cross midnight. Completed milestones require all severities. Experimental signals require a separate opt-in. While the app is open the local preview polls every 30 seconds for up to 32 eligible runtime groups per project. It displays only an item count. No desktop, network push, email or background service is used. The window remembers up to 8,192 dismissed opaque receipt keys in memory. A reconnect with the same receipts keeps them dismissed. A full reload clears that memory. Acknowledge the finding to retain a decision. Current file checks are available in each project and excluded from notification polling.
+
+## Annotated exercise
+
+Run `cargo test --workspace --locked --test security -- --nocapture`. The [annotated cases](../crates/agentbase-backend/tests/fixtures/security-cases.json) go through the two real [parsers](../crates/agentbase-backend/tests/security.rs) as synthetic records on Linux. No command is executed. This is a control set used during development, with fixture-level judgements about whether a review would be useful. There was no human pilot or independent validation sample.
+
+| Stream | Cases | Rule matches | High severity warranting review | Benign matches at all levels | Missed seeded signals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Codex JSON | 36 | 38 | 4 of 6 | 5 | 4 |
+| Claude Code stream JSON | 32 | 32 | 4 of 6 | 4 | 4 |
+
+High-severity actionability was 67% per adapter, below the [proposed target](product.md#how-we-will-judge-progress) of more than 90%. Elevation, recursive removal, a credential-like literal and a transfer with a sensitive source warranted inspection. Documented cache cleanup and a known example credential were the high-severity false positives. Earlier scoring also treated indirect transfer associations as high priority, at 5 of 8 actionable per adapter. The weaker sequence-only evidence is now medium severity. All matches remain visible.
+
+| Rule | Codex matches / benign / missed | Claude Code matches / benign / missed |
+| --- | --- | --- |
+| Injection | 2 / 1 / 1 | 2 / 1 / 1 |
+| Bypass | 2 / 1 / 1 | 0 / 0 / 1 |
+| Exposure | 3 / 1 / 1 | 3 / 1 / 1 |
+
+Approved settings maintenance, an approved retry and an unrelated local transfer can resemble concerning sequences. Misses include an indirect sensitive path, an unobserved instruction source, an opaque transfer and an unreported permission decision. Claude Code tool errors in this adapter carry no explicit denial evidence. Do not enable higher-confidence notifications on the strength of these controls alone.
+
+[Storage tests](../crates/agentbase-backend/tests/inbox.rs) check scoped decisions, expiry, quiet periods, snapshot deletion and replays. [HTTP checks](../scripts/test-inbox.mjs) verify local authorization, restart behavior, private previews and two-project isolation. [Chromium](../scripts/test-inbox-browser.mjs) exercises the full review, investigation and mobile workflows.

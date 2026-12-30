@@ -8,6 +8,7 @@ import { useInitTheme } from "./lib/theme";
 
 import ActivityHome from "@/components/activity/ActivityHome";
 
+const InboxHome = lazy(() => import("@/components/inbox/InboxHome"));
 const DashboardPage = lazy(() => import("@/components/dashboard/DashboardPage"));
 const AgentsPage = lazy(() => import("@/components/agents/AgentsPage"));
 const ProjectsPage = lazy(() => import("@/components/projects/ProjectsPage"));
@@ -49,6 +50,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<ActivityHome />} />
+        <Route path="/inbox" element={<InboxHome />} />
         <Route path="/library" element={<DashboardPage />} />
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/projects" element={<ProjectsPage />} />

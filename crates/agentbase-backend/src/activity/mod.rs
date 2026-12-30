@@ -7,6 +7,7 @@ mod store;
 pub use adapter::{Adapter, AdapterError};
 pub use context::{Command, Context, Indicator};
 pub use state::{SessionState, Status, summarize};
+pub(crate) use store::read;
 pub use store::{Activity, Consent, Entry, MAX_EVENTS, RETENTION_MS};
 pub use store::{Overview, overview};
 

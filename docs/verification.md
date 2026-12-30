@@ -31,6 +31,8 @@ Linux recovery checks include a [timed permission diagnosis](settings.md#seeded-
 
 The Linux [profile regression](../scripts/test-profiles.mjs) crosses two isolated homes, two projects and two compatible agents. The [browser workflow](../scripts/test-profiles-browser.mjs) checks authoring, import, dry runs, assignments, changed dependencies, trust review, rollback and deletion. Both run with the standard suites.
 
+Run `cargo test --workspace --locked --test security -- --nocapture` for the annotated [security exercise](inbox.md#annotated-exercise). The [API](../scripts/test-inbox.mjs) and [production browser](../scripts/test-inbox-browser.mjs) suites check the notification and evidence boundaries.
+
 [MCP consent tests](mcp.md#check-the-boundary) run in the API and browser suites with a mocked SDK and synthetic credentials.
 
 ## Legacy contract held by the CLI suite

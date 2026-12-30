@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Continue Phase 3 monitoring and Phase 4 relationship evidence. The [profile workflow](profiles.md) is verified on Linux. Extend the five verified settings integrations as new sources are validated. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
+**Start here.** Continue runtime correlation, pilot exercises and Phase 4 relationship evidence. The [profile workflow](profiles.md) is verified on Linux. Extend the five verified settings integrations as new sources are validated. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). The [inbox exercise](inbox.md#annotated-exercise) recorded false alarms and missed cases. Validate on an independent sample before changing experimental status. Human pilots remain open.
 
 ## Phase 0 — Completed baseline
 
@@ -163,11 +163,16 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 3C · Security monitoring
 
-- [ ] **3C.1** Combine Phase 1 findings with runtime events. Scope findings to affected agents, executions, configuration revisions and projects.
-- [ ] **3C.2** Test rules for suspicious commands, tool use, sensitive file access, privilege changes, denied actions and possible data exposure using synthetic positive and negative fixtures.
-- [ ] **3C.3** Show severity, confidence, redacted evidence, possible impact, limitations and a response. Add acknowledgement, investigation, grouped duplicates and scoped policy exceptions.
-- [ ] **3C.4** Evaluate injection, bypass and exfiltration hypotheses separately. Record false positives and missed seeded cases. Keep unvalidated rules experimental.
-- [ ] **Check 3C** Review an annotated sample of high-severity alerts and report actionability, sample size, missed cases and coverage per integration.
+- [x] **3C.1** Combine Phase 1 findings with runtime events. Scope findings to affected agents, executions, configuration revisions and projects.
+  - [Retained findings](inbox.md#evidence-and-scope) require a session event, linked project snapshot, matching runtime and applicable declaration. [Tests](../crates/agentbase-backend/tests/inbox.rs) check unrelated and deleted evidence. Current scans have no session attribution.
+- [x] **3C.2** Test rules for suspicious commands, tool use, sensitive file access, privilege changes, denied actions and possible data exposure using synthetic positive and negative fixtures.
+  - [Synthetic controls](../crates/agentbase-backend/tests/security.rs) pass through the two stream adapters. They exercise privilege, file, command, tool and transfer indicators including benign lookalikes. Only Codex supplies an explicit denial here.
+- [x] **3C.3** Show severity, confidence, redacted evidence, possible impact, limitations and a response. Add acknowledgement, investigation, grouped duplicates and scoped policy exceptions.
+  - [Browser review](../scripts/test-inbox-browser.mjs) covers grouped evidence, impact, response, investigation links, acknowledgement and time-bound exceptions. [Store checks](../crates/agentbase-backend/tests/inbox.rs) verify stale decisions, changed evidence and expiry.
+- [x] **3C.4** Evaluate injection, bypass and exfiltration hypotheses separately. Record false positives and missed seeded cases. Keep unvalidated rules experimental.
+  - [Annotated results by hypothesis](inbox.md#annotated-exercise) include benign matches and missed cases. All heuristics remain experimental. Notifications require explicit opt-in.
+- [x] **Check 3C** Review an annotated sample of high-severity alerts and report actionability, sample size, missed cases and coverage per integration.
+  - [Development review](inbox.md#annotated-exercise) of 36 Codex and 32 Claude Code controls found 4 of 6 high-severity matches actionable per stream (67%, below target). Four seeded signals were missed per adapter. Independent pilot validation remains open.
 
 ### 3D · Investigation and root-cause analysis
 
@@ -182,8 +187,10 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 
 ### 3E · Operational awareness
 
-- [ ] **3E.1** Build an inbox for failures, blocked work, security findings and selected milestones. Group related alerts and retain links back to evidence.
-- [ ] **3E.2** Add project health summaries, thresholds, acknowledgement, quiet periods and notification preferences. Test deduplication after reconnect and privacy of notification previews.
+- [x] **3E.1** Build an inbox for failures, blocked work, security findings and selected milestones. Group related alerts and retain links back to evidence.
+  - [Inbox](inbox.md) groups project and cross-project records by evidence and includes local event, declaration and investigation links. [Chromium](../scripts/test-inbox-browser.mjs) verifies filters, priorities, failures, blocked work, completion and outages.
+- [x] **3E.2** Add project health summaries, thresholds, acknowledgement, quiet periods and notification preferences. Test deduplication after reconnect and privacy of notification previews.
+  - [HTTP tests](../scripts/test-inbox.mjs) verify scoped summaries, thresholds, replay, restart and privacy. Storage checks cover quiet hours. The browser checks dismissal across reconnects. Counts appear only while the app is open.
 - [ ] **Exit 3** Run the [pilot exercises](product.md#how-we-will-judge-progress). Verify users can identify active agents, actions, context, failures, potential risks and affected tasks. Report monitoring-only return use separately from setup.
 
 ## Phase 4 — Advanced multi-agent observability

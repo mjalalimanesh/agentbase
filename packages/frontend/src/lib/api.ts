@@ -1,4 +1,5 @@
 import type { ChangeSet, ChangeHistory, BatchPreview, BatchRequest } from "@/lib/changes";
+import type * as Inbox from "@/lib/inbox";
 import type * as Profiles from "@/lib/profiles";
 import type { Health } from "@/lib/health";
 import type { ContextReport, PinChange } from "@/lib/context";
@@ -63,6 +64,13 @@ function profileRequest<T>(project: string, body: object, write = false) {
 }
 
 export const api = {
+  inbox: (project: string) => request<Inbox.Report>(projectEndpoint(project, "inbox")),
+  inboxOverview: () => request<Inbox.Overview>("/api/agentbase/inbox"),
+  notices: () => request<{ enabled: false } | { enabled: true; keys: string[] }>("/api/agentbase/notices"),
+  updateInbox: (project: string, change: Inbox.Change) =>
+    request<Inbox.Report>(projectEndpoint(project, "inbox"), {
+      method: "POST", body: JSON.stringify({ change, confirm: true }),
+    }),
   profiles: (project: string) => request<Profiles.Library>(projectEndpoint(project, "profiles")),
   profile: (project: string, version: Profiles.Version, compare?: string) =>
     profileRequest<Profiles.Detail>(project, { action: "show", version, compare }),

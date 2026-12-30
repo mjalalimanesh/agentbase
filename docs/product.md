@@ -136,7 +136,7 @@ The [Linux profile workflow](profiles.md) supports typed settings and references
 
 ### Phase 3 — Agent observability and security
 
-This phase evolves continuously. A minimal end-to-end investigation should be tested early. The following stages describe the production capabilities and the order in which to expand them.
+The [local inbox](inbox.md) combines current file findings and evidence from retained sessions. Its first synthetic review fell below the actionability target. Runtime security heuristics remain experimental. This phase evolves continuously. A minimal end-to-end investigation should be tested early. The following stages describe the production capabilities and the order in which to expand them.
 
 | Stage | What the developer can do | First deliverable |
 | --- | --- | --- |

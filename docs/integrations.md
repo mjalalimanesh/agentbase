@@ -8,7 +8,7 @@ These results describe AgentBase on Ubuntu 26.04 x86_64 with Rust 1.93.1 and Nod
 
 The [Context view](context.md) independently inspects project skill files across these roots, selected instruction and memory locations, project plugin manifests and five user plugin cache layouts. The combined table below also includes legacy readers. Its Copy column describes the original skill library, outside the AgentBase project writer.
 
-Security indicates tested [configuration health checks](health.md) on selected Claude Code and Codex files. A result describes file evidence only. Process activity requires separate evidence.
+Security indicates [configuration checks](health.md) on selected files and [experimental inbox rules](inbox.md) on connected Codex and Claude Code streams. Only an event supplies runtime evidence. A linked configuration observation cannot establish a grant was used. The [profile library](profiles.md) supports settings for these two agents and local mappings for supported resources.
 
 <!-- fixture-matrix -->
 

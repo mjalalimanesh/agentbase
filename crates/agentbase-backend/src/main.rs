@@ -6,7 +6,7 @@ mod observe;
 use agentbase_backend::{
     comparison::compare,
     configuration::capture,
-    context, inventory,
+    context, inbox, inventory,
     local::{LocalError, Project, now_ms},
     registry::REGISTRY,
     settings,
@@ -24,12 +24,23 @@ use std::io::{self, Read};
 use std::path::PathBuf;
 use thiserror::Error;
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum View {
+    #[default]
+    Activity,
+    Inbox,
+    Notices,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "action", deny_unknown_fields)]
 enum Request {
     Overview {
         version: u8,
         roots: Vec<(PathBuf, PathBuf)>,
+        #[serde(default)]
+        view: View,
     },
     Registry {
         version: u8,
@@ -49,6 +60,10 @@ enum Operation {
     Settings {},
     Hooks {},
     Health {},
+    Inbox {},
+    UpdateInbox {
+        change: inbox::Change,
+    },
     Context {},
     UpdatePin {
         change: context::pins::Change,
@@ -145,7 +160,12 @@ impl Error {
             Error::Local(LocalError::Missing) | Error::Store(StoreError::Missing) => 404,
             Error::Invalid => 400,
             Error::Store(StoreError::Conflict) => 409,
-            Error::Store(StoreError::Ineligible | StoreError::Limit) => 422,
+            Error::Store(
+                StoreError::Ineligible
+                | StoreError::Limit
+                | StoreError::InvalidPreferences
+                | StoreError::InvalidException,
+            ) => 422,
             _ => 503,
         };
         json!({ "version": 1, "status": code, "error": self.to_string() })
@@ -154,7 +174,11 @@ impl Error {
 
 fn handle(request: Request) -> Result<Value, Error> {
     let (mut root, op) = match request {
-        Request::Overview { version: 1, roots } if roots.len() <= 200 => {
+        Request::Overview {
+            version: 1,
+            roots,
+            view,
+        } if roots.len() <= 200 => {
             let home = std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .ok_or(StoreError::UnsafePath)?;
@@ -163,7 +187,19 @@ fn handle(request: Request) -> Result<Value, Error> {
                 .into_iter()
                 .map(|(parent, project)| {
                     let root = Project::open(&parent, &project).ok()?;
-                    agentbase_backend::activity::overview(&home, &root, now).ok()
+                    if matches!(view, View::Notices) {
+                        inbox::notices(&home, &root, now)
+                            .ok()
+                            .map(|data| json!(data))
+                    } else if matches!(view, View::Inbox) {
+                        inbox::overview(&home, &root, now)
+                            .ok()
+                            .map(|data| json!(data))
+                    } else {
+                        agentbase_backend::activity::overview(&home, &root, now)
+                            .ok()
+                            .map(|data| json!(data))
+                    }
                 })
                 .collect();
             return Ok(json!({"observedAt": now, "rows": rows}));
@@ -259,6 +295,18 @@ fn handle(request: Request) -> Result<Value, Error> {
             Ok(json!({"updated":true}))
         }
         Operation::Activity {} => Ok(json!(store.activity(now)?)),
+        Operation::Inbox {} => {
+            let health = agentbase_backend::health::inspect(&root, &home)?;
+            Ok(json!(store.inbox(now_ms()?, Some(&health))?))
+        }
+        Operation::UpdateInbox { change } => {
+            let health = agentbase_backend::health::inspect(&root, &home)?;
+            Ok(json!(store.update_inbox(
+                now_ms()?,
+                Some(&health),
+                change
+            )?))
+        }
         Operation::Investigate { selection } => Ok(json!(store.investigate(&selection, now)?)),
         Operation::ActivityConsent { enabled } => Ok(json!(store.set_activity_consent(enabled)?)),
         Operation::PurgeActivity { through } if through > 0 => {

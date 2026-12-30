@@ -1,7 +1,7 @@
 import { type ReactNode, lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { BookOpen, Boxes } from "lucide-react";
+import { BookOpen, Boxes, Inbox } from "lucide-react";
 import { ProjectContext } from "@/components/projects/ProjectContext";
 import { ShieldCheck, Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
@@ -18,6 +18,7 @@ import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectHooks } from "@/components/projects/ProjectHooks";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
 
+const ProjectInbox = lazy(() => import("@/components/inbox/ProjectInbox"));
 const ProjectProfiles = lazy(() => import("@/components/profiles/ProjectProfiles"));
 
 const gapMessages: Record<string, string> = {
@@ -158,6 +159,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
   const items = [
     { id: "overview", label: "Overview", icon: Layers },
     { id: "activity", label: "Activity", icon: Activity },
+    ...(result.historySupported ? [{ id: "inbox", label: "Inbox", icon: Inbox }] : []),
     { id: "health", label: "Health", icon: ShieldCheck },
     { id: "context", label: "Context", icon: BookOpen },
     { id: "sources", label: "Skill sources", icon: ListTree },
@@ -187,6 +189,9 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
       {selected === "activity" && (result.historySupported
         ? <ProjectActivity id={id} />
         : <p className="text-sm text-ink-muted">Local streams are unavailable on this platform.</p>)}
+      {selected === "inbox" && <Suspense fallback={<p role="status">Loading inbox…</p>}>
+        <ProjectInbox key={id} id={id} />
+      </Suspense>}
       {selected === "health" && <ProjectHealth id={id} />}
       {selected === "context" && <ProjectContext key={id} id={id} />}
       {selected === "sources" && <Sources scan={scan} />}

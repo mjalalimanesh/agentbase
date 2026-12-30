@@ -45,6 +45,8 @@ pub struct Snapshot {
     pub permissions: Option<PermissionSnapshot>,
     #[serde(default)]
     pub configuration: Option<crate::configuration::Configuration>,
+    #[serde(default)]
+    pub findings: Option<Vec<crate::health::Issue>>,
     pub truncated: bool,
 }
 
@@ -113,6 +115,7 @@ impl From<&Inventory> for Snapshot {
             resources,
             permissions: None,
             configuration: None,
+            findings: None,
             gaps: scan.gaps.iter().map(|g| g.reason).collect(),
             truncated: scan.truncated,
         }

@@ -26,6 +26,10 @@ pub enum StoreError {
         "Choose a retained failure and a distinct completed baseline without failed tools or conflicting evidence"
     )]
     Ineligible,
+    #[error("Choose a quiet period with distinct start and end times in UTC")]
+    InvalidPreferences,
+    #[error("Timed exceptions are available only for security findings")]
+    InvalidException,
     #[error("The reviewed state has changed. Refresh and review again")]
     Conflict,
     #[error("Local storage limit reached")]
@@ -160,6 +164,7 @@ impl Store {
             include_str!("schema/002.sql"),
             include_str!("schema/003.sql"),
             include_str!("schema/004.sql"),
+            include_str!("schema/005.sql"),
         ];
         if !(0..=migrations.len() as i64).contains(&version) {
             return Err(StoreError::Schema);

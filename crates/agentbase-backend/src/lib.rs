@@ -11,6 +11,7 @@ pub mod edits;
 pub mod health;
 pub mod history;
 pub mod hooks;
+pub mod inbox;
 pub mod inventory;
 pub mod investigation;
 mod json_file;
