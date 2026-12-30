@@ -83,16 +83,28 @@ export function Differences({ comparison, scan }: { comparison: Comparison; scan
 
 function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapshots: Snapshot[] }) {
   const [params] = useSearchParams();
-  const requested = Number(params.get("from"));
-  const [from, setFrom] = useState(snapshots.find(s => s.id === requested)?.id ?? snapshots[0].id);
-  const [to, setTo] = useState<number | undefined>(snapshots.find(s => s.id === Number(params.get("to")))?.id);
-  const compare = useMutation({ mutationFn: () => api.compareSnapshots(id, from, to) });
+  const requested = (key: string) => snapshots.find(s => s.id.toString() === params.get(key))?.id;
+  const baseline = requested("from");
+  const target = requested("to");
+  const missing = (params.has("from") && !baseline) || (params.has("to") && !target);
+  const [from, setFrom] = useState(baseline ?? snapshots[0].id);
+  const [to, setTo] = useState<number | undefined>(target);
+  const [show, setShow] = useState(!!baseline && !!target && baseline !== target);
+  const compare = useQuery({
+    queryKey: ["agentbase", id, "comparison", from, to ?? null],
+    queryFn: () => api.compareSnapshots(id, from, to),
+    enabled: !missing && show, retry: false, gcTime: 0, staleTime: Infinity,
+  });
+  if (missing) return <Card role="alert" className="text-sm space-y-2">
+    <p>A linked snapshot is unavailable. The requested comparison cannot be shown.</p>
+    <Link className="inline-block text-accent hover:underline" to="?view=history">Choose other snapshots</Link>
+  </Card>;
   const selector = (label: string, value: number | undefined, onChange: (n: number) => void) => (
     <label className="space-y-1 min-w-0 text-sm text-ink-muted">
       {label}
       <select className="mt-2 w-full rounded-lg bg-base border border-line p-2 text-sm text-ink"
-        disabled={compare.isPending} value={value ?? 0}
-        onChange={event => { compare.reset(); onChange(Number(event.target.value)); }}>
+        disabled={compare.isFetching} value={value ?? 0}
+        onChange={event => { setShow(false); onChange(Number(event.target.value)); }}>
         {label === "Compare with" && <option value={0}>Current files</option>}
         {snapshots.map(s => (
           <option key={s.id} value={s.id}>#{s.id} · {shortTime(s.observedAt)}{s.incomplete ? " · partial" : ""}{s.comparable ? " · worktree" : ""}</option>
@@ -105,28 +117,31 @@ function Compare({ id, scan, snapshots }: { id: string; scan: Inventory; snapsho
       <Card className="grid gap-4 items-end lg:grid-cols-[1fr_1fr_auto]">
         {selector("Baseline", from, setFrom)}
         {selector("Compare with", to, n => setTo(n || undefined))}
-        <Button variant="secondary" disabled={compare.isPending || from === to} onClick={() => compare.mutate()}>
-          <GitCompareArrows size={15} />{compare.isPending ? "Comparing…" : "Compare"}
+        <Button variant="secondary" disabled={compare.isFetching || from === to} onClick={() => show ? void compare.refetch() : setShow(true)}>
+          <GitCompareArrows size={15} />{compare.isFetching ? "Comparing…" : "Compare"}
         </Button>
       </Card>
-      {compare.isError && <p role="alert" className="text-sm text-danger">{compare.error.message}</p>}
-      {compare.data && <Differences comparison={compare.data} scan={scan} />}
+      {show && compare.isError && <p role="alert" className="text-sm text-danger">{compare.error.message}</p>}
+      {show && !compare.isFetching && compare.isSuccess && <Differences comparison={compare.data} scan={scan} />}
     </>
   );
 }
 
 export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
   const queryKey = ["agentbase", id, "history"];
   const [worktree, setWorktree] = useState(false);
   const [through, setThrough] = useState<number | null>(null);
-  const history = useQuery({ queryKey, queryFn: () => api.projectHistory(id), retry: false });
+  const history = useQuery({ queryKey, queryFn: () => api.projectHistory(id), retry: false, staleTime: 0 });
+  const refresh = () => Promise.all([queryKey, ["agentbase", id, "inbox"], ["agentbase", id, "activity"],
+    ["agentbase", "inboxes"], ["agentbase", "notices"]].map(key => queryClient.invalidateQueries({ queryKey: key })));
   const capture = useMutation({
     mutationFn: (linked: boolean) => linked ? api.captureWorktree(id) : api.captureSnapshot(id),
     onSettled: () => setWorktree(false),
     onSuccess: async ({ inventory }) => {
       queryClient.setQueryData(["agentbase", id, "inventory"], { enabled: true, inventory, historySupported: true });
-      await queryClient.invalidateQueries({ queryKey });
+      await refresh();
     },
   });
   const erase = useMutation({
@@ -134,7 +149,7 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
     onSuccess: async () => {
       setThrough(null);
       capture.reset();
-      await queryClient.invalidateQueries({ queryKey });
+      await refresh();
     },
     onError: () => setThrough(null),
   });
@@ -173,7 +188,7 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
       {history.isSuccess && (!snapshots.length
         ? <Card className="text-sm text-ink-muted">No snapshots yet. Save one to compare it with a later scan.</Card>
         : <>
-          <Compare key={snapshots.map(s => s.id).join("-") + scan.observedAt} id={id} scan={scan} snapshots={snapshots} />
+          <Compare key={JSON.stringify([snapshots.map(s => s.id), scan.observedAt, params.toString()])} id={id} scan={scan} snapshots={snapshots} />
           <div className="flex flex-wrap gap-3 justify-between items-center">
             <span className="text-xs text-ink-muted">{snapshots.length} saved · Last capture {format(snapshots[0].observedAt)}</span>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setThrough(snapshots[0].id)}>
@@ -188,7 +203,7 @@ export function ProjectHistory({ id, scan }: { id: string; scan: Inventory }) {
         confirmLabel="Save for comparison" confirmVariant="primary" loading={capture.isPending}
         onConfirm={() => capture.mutate(true)} />
       <ConfirmDialog open={through !== null} onOpenChange={open => { if (!open && !erase.isPending) setThrough(null); }}
-        title="Delete saved project history?" description={`Delete this project’s snapshots through #${through}. This cannot be undone. Project files remain unchanged.`}
+        title="Delete saved project history?" description={`Delete this project’s snapshots through #${through}. Linked inbox findings and reviews are also removed. This cannot be undone. Project files remain unchanged.`}
         confirmLabel="Delete snapshots" loading={erase.isPending}
         onConfirm={() => { if (through !== null) erase.mutate(through); }} />
     </section>

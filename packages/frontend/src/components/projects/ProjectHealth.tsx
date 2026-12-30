@@ -105,7 +105,9 @@ export function ProjectHealth({ id }: { id: string }) {
   const { hash } = useLocation();
   const loaded = !!query.data && !query.isError;
   useEffect(() => {
-    if (loaded && hash === "#mcp-declarations") document.getElementById("mcp-declarations")?.scrollIntoView();
+    if (loaded && (hash === "#mcp-declarations" || hash === "#configured-access")) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
   }, [id, hash, loaded]);
   if (query.isError) return <Card role="alert" className="space-y-2 text-sm">
     <p>Could not inspect configuration. The last scan may be stale.</p>

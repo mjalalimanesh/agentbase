@@ -18,12 +18,16 @@ const messages = {
 
 function Coverage({ report }: { report: Report }) {
   return <div className="text-xs text-ink-muted space-y-1">
-    <p>Current files and retained events · {timeText(report.observedAt)} · {report.enabled ? "Collection enabled" : "Collection off"}</p>
+    <p>Current files, saved changes and retained events · {timeText(report.observedAt)} · {report.enabled ? "Collection enabled" : "Collection off"}</p>
     {!report.enabled && <p>Only previously recorded activity is available. <Link className="text-accent hover:underline" to="?view=activity">Review collection</Link></p>}
+    <p>Snapshot pairs checked · {report.historyCoverage.compared}
+      {" · "}<Link className="text-accent hover:underline" to="?view=history">Review history</Link></p>
     {report.incomplete && <div className="border-l-2 border-warning pl-3 space-y-1 py-1">
       <p>Coverage is incomplete. Unobserved activity and effective permissions are unknown.</p>
       {report.missingSnapshots > 0 && <p>Events without a linked snapshot · {report.missingSnapshots}</p>}
       {report.incompleteSnapshots > 0 && <p>Incomplete or older snapshots · {report.incompleteSnapshots}</p>}
+      {report.historyCoverage.partial > 0 && <p>Partial snapshot comparisons · {report.historyCoverage.partial}</p>}
+      {report.historyCoverage.unavailable > 0 && <p>Snapshot pairs unavailable · {report.historyCoverage.unavailable}</p>}
       {report.gaps > 0 && <p>Sessions with missing or uncertain evidence · {report.gaps}</p>}
       {report.summary.omitted > 0 && <p>{report.summary.omitted} more groups beyond the display limit. Open high-severity groups are listed first.</p>}
     </div>}
@@ -43,9 +47,10 @@ function Review({ report, busy, submit }: { report: Report; busy: boolean; submi
     if (focus) return g.id === focus;
     const matchesState = state === "active" ? ["open", "investigating"].includes(g.review.state)
       : state === "all" || state === g.review.state;
+    const evidence = g.session ? "runtime" : g.history ? "history" : "files";
     return matchesState && (tab === "all" || g.category === tab)
       && (priority === "all" || g.severity === priority)
-      && (source === "all" || (source === "files" ? !g.session : source === "runtime" ? g.session : g.experimental));
+      && (source === "all" || source === evidence || (source === "experimental" && g.experimental));
   });
   const counts = { security: summary.security, failure: summary.failed, blocked: summary.blocked, milestone: summary.milestones };
   function clear() {
@@ -75,7 +80,8 @@ function Review({ report, busy, submit }: { report: Report; busy: boolean; submi
         </select>
         <select className={selectStyle} aria-label="Evidence" value={source} onChange={e => from(e.target.value)}>
           <option value="all">All evidence</option><option value="runtime">Runtime events</option>
-          <option value="files">Current files</option><option value="experimental">Experimental</option>
+          <option value="files">Current files</option><option value="history">Saved changes</option>
+          <option value="experimental">Experimental</option>
         </select>
         <select className={selectStyle} aria-label="Severity" value={priority} onChange={e => choose(e.target.value)}>
           <option value="all">All severities</option>
@@ -101,7 +107,7 @@ function Review({ report, busy, submit }: { report: Report; busy: boolean; submi
 export default function ProjectInbox({ id }: { id: string }) {
   const cache = useQueryClient();
   const key = ["agentbase", id, "inbox"];
-  const query = useQuery({ queryKey: key, queryFn: () => api.inbox(id), retry: false, refetchInterval: 30000 });
+  const query = useQuery({ queryKey: key, queryFn: () => api.inbox(id), retry: false, staleTime: 0, refetchInterval: 30000 });
   const change = useMutation({
     mutationFn: (request: Change) => api.updateInbox(id, request),
     onMutate: () => cache.cancelQueries({ queryKey: key }),

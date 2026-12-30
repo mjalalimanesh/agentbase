@@ -2,7 +2,7 @@ import type { ActivityEntry, Command, EventKind, Indicator, Outcome, Runtime, To
 import type { Inventory } from "@/lib/agentbase";
 import type { Finding } from "@/lib/health";
 
-export type Rule = "configuration" | "sensitiveFile" | "credentialInput" | "privilegeRequest" |
+export type Rule = "configuration" | "accessExpansion" | "hookChange" | "sensitiveFile" | "credentialInput" | "privilegeRequest" |
   "permissionChange" | "recursiveRemoval" | "policyWrite" | "unrestrictedCommand" | "mcpConcern" |
   "possibleInjection" | "possibleBypass" | "possibleExposure" | "denied" | "waiting" | "interrupted" |
   "failure" | "completed";
@@ -50,6 +50,8 @@ export interface Group extends Brief {
   session: string | null;
   snapshotId: number | null;
   issue: Omit<Finding, "source"> | null;
+  history: null | { kind: "permission" | "executableHook"; runtime: Runtime; before: number; after: number;
+    beforeAt: number; afterAt: number; partial: boolean; count: number; references: string[] };
   firstAt: number;
   examples: { event: Citation; related: Citation | null; result: Citation | null }[];
   review: { state: State; updatedAt: number | null; expiresAt: number | null };
@@ -67,6 +69,7 @@ export interface Report {
   incomplete: boolean;
   missingSnapshots: number;
   incompleteSnapshots: number;
+  historyCoverage: { compared: number; partial: number; unavailable: number };
   gaps: number;
   groups: Group[];
   summary: Summary;

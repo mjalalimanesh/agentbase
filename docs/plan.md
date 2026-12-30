@@ -164,7 +164,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 ### 3C · Security monitoring
 
 - [x] **3C.1** Combine Phase 1 findings with runtime events. Scope findings to affected agents, executions, configuration revisions and projects.
-  - [Retained findings](inbox.md#evidence-and-scope) require a session event, linked project snapshot, matching runtime and applicable declaration. [Tests](../crates/agentbase-backend/tests/inbox.rs) check unrelated and deleted evidence. Current scans have no session attribution.
+  - [Retained findings](inbox.md#evidence-and-scope) require a session event, linked project snapshot, matching runtime and applicable declaration. [Tests](../crates/agentbase-backend/tests/inbox.rs) check unrelated and deleted evidence. Current scans have no session attribution. [Snapshot changes](inbox.md#review-saved-changes) have their own scoped review. [Browser tests](../scripts/test-snapshot-inbox-browser.mjs) verify the exact pair and unavailable evidence after deletion.
 - [x] **3C.2** Test rules for suspicious commands, tool use, sensitive file access, privilege changes, denied actions and possible data exposure using synthetic positive and negative fixtures.
   - [Synthetic controls](../crates/agentbase-backend/tests/security.rs) pass through the two stream adapters. They exercise privilege, file, command, tool and transfer indicators including benign lookalikes. Only Codex supplies an explicit denial here.
 - [x] **3C.3** Show severity, confidence, redacted evidence, possible impact, limitations and a response. Add acknowledgement, investigation, grouped duplicates and scoped policy exceptions.

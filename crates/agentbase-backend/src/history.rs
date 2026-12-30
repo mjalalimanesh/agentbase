@@ -1,11 +1,13 @@
 //! Persistence receives only this projection. Raw bodies, names, diagnostic
 //! paths and free-form metadata never enter SQLite.
+pub(crate) mod changes;
 use crate::activity::{Consent, consent};
 use crate::inventory::{Inventory, Reason};
 use crate::model::{ContentId, ResourceId, RevisionId, Workspace};
 use crate::registry::Runtime;
 use crate::settings::{Layer, Rule, SettingsReport, Status};
 use crate::storage::{Store, StoreError};
+pub use changes::{ChangeKind, HistoryCoverage, SnapshotChange};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -183,6 +185,7 @@ impl Store {
         tx.execute("INSERT INTO snapshots(observed_at, resources, incomplete, payload) VALUES (?1,?2,?3,?4)",
             params![snapshot.observed_at, snapshot.resources.len(), snapshot.incomplete(), serde_json::to_string(snapshot)?])?;
         let id = tx.last_insert_rowid();
+        changes::record(&tx, id, snapshot)?;
         if let Some((projection, checkout, grant)) = linked {
             if !grant.enabled || !grant.connections || consent(&tx)? != grant {
                 return Err(StoreError::ConsentRequired);

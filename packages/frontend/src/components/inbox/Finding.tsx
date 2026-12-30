@@ -65,7 +65,7 @@ function Actions({ group, issue, busy, act }: { group: Group; issue: string; bus
     <ConfirmDialog open={!!pending} onOpenChange={v => { if (!v) setPending(undefined); }} title="Pause this security finding?"
       description={pending === group.stamp ?
         issue + " · " + periods[period] + ". This hides matching alerts from the active list in this project for the same " +
-          (group.session ? "session, tool and snapshot." : "declaration and revision.") +
+          (group.session ? "session, tool and snapshot." : group.history ? "runtime, change type and snapshot pair." : "declaration and revision.") +
           " Evidence stays available. Runtime permissions stay unchanged." :
         "The finding changed. Recheck the new evidence first."}
       confirmLabel={pending === group.stamp ? "Save exception" : "Back to review"} confirmVariant="primary"
@@ -83,14 +83,14 @@ export function Finding({ group, focused, busy, act }: {
     ref.current.scrollIntoView({ block: "nearest" });
   }, [focused]);
   const { title, impact, limits, response } = describe(group);
-  const { issue, session, review } = group;
+  const { issue, session, review, history } = group;
   return <details ref={ref} className="group [overflow-wrap:anywhere]">
     <summary className="cursor-pointer flex items-start gap-3 px-4 py-4 hover:bg-raised/50">
       <Badge variant={severity[group.severity]} className="capitalize">{group.severity}</Badge>
       <span className="min-w-0 flex-1">
         <span className="block font-medium text-sm">{title}{group.count > 1 && " × " + group.count}</span>
         <span className="block text-xs text-ink-muted mt-1">{group.runtime ? runtimeName[group.runtime] : "Project"} · {session
-          ? "Session #" + short(session) : "Current files"} · {timeText(group.latestAt)}</span>
+          ? "Session #" + short(session) : history ? "Saved changes" : "Current files"} · {timeText(group.latestAt)}</span>
         <span className="block text-xs text-ink-muted mt-1">{categories[group.category]} · {states[review.state]}
           {group.experimental && " · Experimental"}</span>
       </span>
@@ -107,6 +107,17 @@ export function Finding({ group, focused, busy, act }: {
         <p>{layerName[issue.layer]} · {issue.family} · reference #{short(issue.reference)}
           {issue.revision && " · revision " + short(issue.revision)}</p>
         {!session && <Link className={link} to={"?view=health&finding=" + issue.reference + "&check=" + issue.check}>Review current source</Link>}
+      </div>}
+      {history && <div className="text-xs p-3 rounded-lg bg-base border border-line space-y-2">
+        <h4 className="font-medium">Snapshot #{history.before} → #{history.after}</h4>
+        <p className="text-ink-muted">{timeText(history.beforeAt)} → {timeText(history.afterAt)}</p>
+        {history.partial && <p className="text-warning">Partial comparison. Some declarations could not be checked.</p>}
+        <p>Source references · {history.references.map(id => "#" + short(id)).join(", ")}
+          {history.count > history.references.length && " and " + (history.count - history.references.length) + " more"}</p>
+        <div className="flex gap-4 flex-wrap">
+          <Link className={link} to={"?view=history&from=" + history.before + "&to=" + history.after}>Compare saved changes</Link>
+          <Link className={link} to={group.rule === "hookChange" ? "?view=hooks" : "?view=health#configured-access"}>Check current configuration</Link>
+        </div>
       </div>}
       {session && <div className="space-y-2">
         <h4 className="flex flex-wrap gap-2 justify-between text-xs font-medium">

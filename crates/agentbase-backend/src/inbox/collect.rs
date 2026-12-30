@@ -2,7 +2,11 @@ use super::{
     rules::{self, Hit},
     *,
 };
-use crate::{activity::Activity, health, history::Snapshot};
+use crate::{
+    activity::Activity,
+    health,
+    history::{ChangeKind, Snapshot, SnapshotChange},
+};
 use std::collections::BTreeMap;
 
 struct Index<'a> {
@@ -29,6 +33,7 @@ impl Group {
             tool: None,
             snapshot_id: None,
             issue: issue.cloned(),
+            history: None,
             first_at: at,
             latest_at: at,
             count: 0,
@@ -91,6 +96,23 @@ impl Index<'_> {
         group.examples.push(row);
     }
 
+    fn change(&mut self, change: SnapshotChange) {
+        let rule = match change.kind {
+            ChangeKind::Permission => Rule::AccessExpansion,
+            ChangeKind::ExecutableHook => Rule::HookChange,
+        };
+        let id = self.id(&(rule, &change));
+        let mut group = Group::new(id.clone(), rule, None, change.after_at);
+        group.runtime = Some(change.runtime);
+        group.snapshot_id = Some(change.after);
+        group.count = change.count;
+        if change.partial {
+            group.confidence = Confidence::Low;
+        }
+        group.history = Some(change);
+        self.groups.insert(id, group);
+    }
+
     fn current(&mut self, report: &health::Report) {
         for f in &report.findings {
             let issue = Issue::from(f);
@@ -120,6 +142,7 @@ pub(super) fn collect(
     workspace: &Workspace,
     activity: &Activity,
     snapshots: &BTreeMap<i64, Snapshot>,
+    changes: Vec<SnapshotChange>,
     current: Option<&health::Report>,
 ) -> Vec<Group> {
     let mut index = Index {
@@ -129,6 +152,9 @@ pub(super) fn collect(
     };
     if let Some(report) = current {
         index.current(report);
+    }
+    for change in changes {
+        index.change(change);
     }
     index.sessions(snapshots);
     index.groups.into_values().collect()

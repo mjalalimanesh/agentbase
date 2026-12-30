@@ -3,6 +3,8 @@ import { guidance } from "@/lib/health";
 
 export const titles: Record<Rule, string> = {
   configuration: "Configuration finding",
+  accessExpansion: "Possible access expansion",
+  hookChange: "Executable hook changed",
   sensitiveFile: "Sensitive path in a tool request",
   credentialInput: "Possible credential in command input",
   privilegeRequest: "Elevated privileges requested",
@@ -23,6 +25,16 @@ export const titles: Record<Rule, string> = {
 
 type Advice = [impact: string, limits: string, response: string];
 const advice: Record<Exclude<Rule, "configuration">, Advice> = {
+  accessExpansion: [
+    "Two saved snapshots differ on declarations that can allow broader access.",
+    "The observations cover selected project declarations. Inherited policy, runtime use and the author of the change are unknown.",
+    "Compare the snapshots. Verify each highlighted rule or setting against the access this project needs.",
+  ],
+  hookChange: [
+    "A command, HTTP or MCP hook was added or changed, or a linked script revision changed.",
+    "A changed declaration or script cannot establish activation, execution or who made the change.",
+    "Compare the snapshots and review the current handler and its dependencies before the next run.",
+  ],
   sensitiveFile: [
     "The tool referenced a path associated with credentials or private settings.",
     "A path in a request cannot establish what was read, modified or disclosed.",

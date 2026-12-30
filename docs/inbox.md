@@ -1,15 +1,26 @@
 # Inbox and security review
 
-Open **Inbox** to see failures, blocked work, selected security signals and completed runs across trusted projects. Select a group to review citations. Select a project to include a current file scan alongside its recorded events. Open **Activity** to [connect a stream](activity.md). A quiet inbox cannot establish that a project is safe.
+Open **Inbox** to see failures, blocked work, saved permission and hook changes, selected security signals and completed runs across trusted projects. Select a group to review citations. Select a project to include a current file scan alongside its recorded events. Open **Activity** to [connect a stream](activity.md). A quiet inbox cannot establish that a project is safe.
 
 ## Evidence and scope
 
-- The cross-project list uses retained event metadata, up to 20 active groups per project with high severity first. Project summaries show counts before that display limit. The project list includes up to 384 groups, with omissions indicated. Each group retains the five latest examples by sequence for display. The full event timeline has its own [retention limits](activity.md).
+- The cross-project list uses saved changes and retained event metadata, up to 20 active groups per project with high severity first. Project summaries show counts before that display limit. The project list includes up to 384 groups, with omissions indicated. Each group retains the five latest examples by sequence for display. The full event timeline has its own [retention limits](activity.md).
 - File findings come from [Health](health.md). Each carries a layer, a rule, a scoped resource and a revision when available. The current scan may include user declarations. It has no session attribution. Use **Review current source** to see the matching declaration or a message if it changed.
 - A saved snapshot includes a project-only projection of the findings available during capture. Cross-layer name overlaps and mixed permission models involving user sources are excluded. Opening **Inbox** never silently saves a new configuration snapshot. Some earlier snapshots lack this projection.
 - A historical association requires a retained snapshot linked to the event and the same runtime. Shell activity can be associated with an unrestricted Codex sandbox declaration or a broad Claude Code shell allow rule. An MCP event can be associated with a credential or insecure transport finding on a matching active declaration revision. The adapter cannot identify the exact server or prove any grant was used. An association shows one relevant finding. It cannot establish causation.
 - Event links select individual [timeline steps](activity.md). Failure and denial links open [What changed?](investigation.md). The event result and overall run outcome are independent. A failed tool could be followed by a successful retry. A stale, interrupted or conflicting stream is marked unknown.
 - Severity describes possible impact. Confidence describes the strength of the supporting observation. A reported denial is explicit. A command marker or associated configuration needs further review. All new runtime security heuristics are experimental. AgentBase neither grants nor blocks access.
+
+## Review saved changes
+
+1. In **History**, save a baseline and save another snapshot after a change. The inbox never takes snapshots automatically.
+2. In the project inbox choose **Saved changes** under Evidence. Both the project and the cross-project inbox include potential access expansions and changed executable hooks. No runtime collection grant is required. These groups stay out of the runtime notification preview.
+3. Choose **Compare saved changes** to open the two saved observations. The first three source IDs help locate changes in the diff. **Check current configuration** shows the settings or hooks as they are now. The writer, active policy and execution are unknown.
+4. Review, acknowledge or pause just this project, runtime, change type and snapshot pair. An unchanged capture creates no new group. Another script revision can create a new group even when the command stayed the same.
+
+[Schema 9](../crates/agentbase-backend/src/schema/009.sql) records compact summaries during each new capture. It compares adjacent snapshots in save order. A reversed observation clock or a pair predating the index leaves coverage unavailable. Partial input can hide changes. Invalid permission sources suppress comparisons of those rule sets. When the configuration scan has gaps, only changed declarations visible on both sides are eligible. A missing rule alone cannot prove a wider grant.
+
+Removing either snapshot through deletion or expiry also removes the comparison and its review. No comparison is reconstructed across a deletion. [Storage tests](../crates/agentbase-backend/tests/snapshot_inbox.rs) cover stricter settings, changed scripts, stale decisions, clock reversals and retention. [Chromium](../scripts/test-snapshot-inbox-browser.mjs) checks both inboxes, the exact history pair, missing evidence and narrow screens.
 
 ## Rules
 

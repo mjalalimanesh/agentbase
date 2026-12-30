@@ -172,6 +172,7 @@ impl Store {
             include_str!("schema/006.sql"),
             include_str!("schema/007.sql"),
             include_str!("schema/008.sql"),
+            include_str!("schema/009.sql"),
         ];
         if !(0..=migrations.len() as i64).contains(&version) {
             return Err(StoreError::Schema);

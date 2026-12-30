@@ -51,7 +51,7 @@ function Streams({ data }: { data: Extract<Overview, { enabled: true }> }) {
               <span className="flex-1 min-w-0 space-y-1">
                 <span className="block text-sm font-medium">{briefTitle(g)}{g.count > 1 && " × " + g.count}</span>
                 <span className="block text-xs text-ink-muted [overflow-wrap:anywhere]">
-                  {p.name} · {g.runtime ? runtimeName[g.runtime] : "Unknown runtime"} · {categories[g.category]}{g.experimental && " · Experimental"}
+                  {p.name} · {g.runtime ? runtimeName[g.runtime] : "Unknown runtime"} · {categories[g.category]}{(g.rule === "accessExpansion" || g.rule === "hookChange") && " · Saved changes"}{g.experimental && " · Experimental"}
                 </span>
                 <span className="block text-xs text-ink-muted">{timeText(g.latestAt)}</span>
               </span>
@@ -59,8 +59,8 @@ function Streams({ data }: { data: Extract<Overview, { enabled: true }> }) {
             </Link>)}
         </Card> : <Card className="p-6 space-y-3">
           <BellRing size={22} className="text-accent" />
-          <h3 className="font-medium">{first.length ? "No matching groups" : "No active stream findings"}</h3>
-          <p className="text-sm text-ink-muted">Only connected streams with retained evidence appear here. Open a project inbox to check current configuration.</p>
+          <h3 className="font-medium">{first.length ? "No matching groups" : "No active findings"}</h3>
+          <p className="text-sm text-ink-muted">This view includes connected streams and saved permission and hook changes. Open a project inbox to check current configuration.</p>
           <Link to="/" className="inline-flex items-center gap-1 text-sm text-accent">Open activity <ArrowRight size={14} /></Link>
         </Card>}
         {rows.length > limit && <Button variant="secondary" size="sm" onClick={() => more(limit + 25)}>Show more</Button>}
@@ -94,7 +94,7 @@ export default function InboxHome() {
     refetchInterval: 15000, retry: false,
   });
   return <>
-    <PageHeader title="Inbox" description="Failures, blocked work, security signals and milestones from connected streams."
+    <PageHeader title="Inbox" description="Runtime outcomes, blocked work, security signals and saved configuration changes."
       actions={<Button size="sm" variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>
         <RefreshCw size={14} />Refresh
       </Button>} />

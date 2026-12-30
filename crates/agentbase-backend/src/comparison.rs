@@ -40,7 +40,10 @@ fn strongest(rules: &BTreeSet<Rule>) -> BTreeMap<&ResourceId, &Rule> {
     result
 }
 
-fn compare_permissions(before: &Snapshot, after: &Snapshot) -> Option<Vec<PermissionChange>> {
+pub(crate) fn compare_permissions(
+    before: &Snapshot,
+    after: &Snapshot,
+) -> Option<Vec<PermissionChange>> {
     let old = &before.permissions.as_ref()?.rules;
     let new = &after.permissions.as_ref()?.rules;
     let prior = strongest(old);

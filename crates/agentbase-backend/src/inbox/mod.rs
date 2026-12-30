@@ -40,6 +40,8 @@ pub enum Confidence {
 #[serde(rename_all = "camelCase")]
 pub enum Rule {
     Configuration,
+    AccessExpansion,
+    HookChange,
     SensitiveFile,
     CredentialInput,
     PrivilegeRequest,
@@ -83,6 +85,8 @@ impl Rule {
                     f.hypothesis,
                 )
             }
+            AccessExpansion => (Medium, Confidence::Medium, false),
+            HookChange => (Medium, Confidence::High, false),
             CredentialInput | PrivilegeRequest | RecursiveRemoval => {
                 (High, Confidence::Medium, true)
             }
@@ -162,6 +166,7 @@ pub struct Group {
     pub tool: Option<Tool>,
     pub snapshot_id: Option<i64>,
     pub issue: Option<Issue>,
+    pub history: Option<crate::history::SnapshotChange>,
     pub first_at: u64,
     pub latest_at: u64,
     pub count: usize,
@@ -196,6 +201,7 @@ pub struct Report {
     pub incomplete: bool,
     pub missing_snapshots: usize,
     pub incomplete_snapshots: usize,
+    pub history_coverage: crate::history::HistoryCoverage,
     pub gaps: usize,
     pub groups: Vec<Group>,
     pub summary: Summary,

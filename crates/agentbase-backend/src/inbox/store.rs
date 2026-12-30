@@ -158,8 +158,9 @@ fn update_review(
         return Err(StoreError::Limit);
     }
     let anchor = g.examples.last().map(|c| c.event.id);
-    tx.execute("INSERT INTO inbox_reviews (alert, revision, updated_at, expires_at, mode, event_id, snapshot_id)
-        VALUES (?1,?2,?3,?4,?5,?6,?7)",params![key,g.revision.as_str(),now,now.saturating_add(ttl),mode,anchor,g.snapshot_id])?;
+    let baseline = g.history.as_ref().map(|change| change.before);
+    tx.execute("INSERT INTO inbox_reviews (alert, revision, updated_at, expires_at, mode, event_id, snapshot_id, baseline_id)
+        VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",params![key,g.revision.as_str(),now,now.saturating_add(ttl),mode,anchor,g.snapshot_id,baseline])?;
     Ok(())
 }
 
@@ -195,7 +196,9 @@ fn read(
     }
     let activity = activity::read(tx, ws, now)?;
     let snapshots = evidence(tx, ws)?;
-    let mut groups = collect::collect(ws, &activity, &snapshots, current);
+    let (history_coverage, changes) = crate::history::changes::read(tx, ws)?;
+    let partial_history = history_coverage.partial > 0 || history_coverage.unavailable > 0;
+    let mut groups = collect::collect(ws, &activity, &snapshots, changes, current);
     let (preferences, preference_stamp) = preferences(tx, ws)?;
     reviews(tx, &mut groups, now)?;
     let summary = collect::summarize(&mut groups, &preferences, now);
@@ -218,13 +221,15 @@ fn read(
         observed_at: now,
         enabled: activity.consent.enabled,
         checked_at: current.map(|r| r.observed_at),
-        incomplete: current.is_some_and(|r| r.incomplete)
+        incomplete: partial_history
+            || current.is_some_and(|r| r.incomplete)
             || summary.omitted > 0
             || gaps != 0
             || missing_snapshots != 0
             || incomplete_snapshots != 0,
         missing_snapshots,
         incomplete_snapshots,
+        history_coverage,
         gaps,
         groups,
         summary,
