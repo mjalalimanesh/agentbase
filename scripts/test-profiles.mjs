@@ -122,6 +122,10 @@ async function importAndSync(exported) {
       assert.match(await readFile(codex, 'utf8'), /hooks\s*=\s*false/);
       plan = await api.preview(selection);
       assert.equal(plan.assigned, true);
+      const enable = await api.preview({ ...selection, choices: selection.choices.map(c => c.slot === 'switch'
+        ? { ...c, decision: { mode: 'override', spec: { kind: 'hooks', enabled: true } } } : c) });
+      assert.equal(enable.rows.filter(r => r.notes.includes('accessExpansion')).length, 2);
+      assert.ok(enable.changes.enabling.some(s => s.hooks.length > 0));
       assert.equal(plan.changes, null);
       assert.equal(plan.blocked, 0);
       assert.deepEqual(await api.assign(selection, plan.token, true), { ...applied, files: null });

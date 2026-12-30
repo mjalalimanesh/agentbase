@@ -102,6 +102,13 @@ fn label(text: &str, max: usize) -> bool {
         && !text.split([' ', '-']).any(|s| s.len() > 24)
         && !credentials::detected(text)
         && ![
+            "token ",
+            "password ",
+            "secret ",
+            "api key ",
+            "api-key ",
+            "credential ",
+            "private key",
             "token-",
             "password-",
             "secret-",

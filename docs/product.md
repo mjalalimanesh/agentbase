@@ -47,7 +47,7 @@ Start with a project and show its skills, memories, instructions, plugins, hooks
 
 Make permissions a first-class view. [Project health](health.md) compares configured filesystem scope, network access, shell approval rules, tools, hooks and authentication methods for the first two runtimes. Each entry links to an origin. Flag expansions in access. Show credential references without their values. Distinguish a declared setting from a runtime-confirmed effective permission.
 
-The [Context view](context.md) shows selected instruction sources, memory metadata, skill and plugin origins, dependencies and integrity checks. Preview edits and their effects on other consumers of shared files. Keep versioned history, detect concurrent changes, and support recovery. Later, let users compose their own profiles, preview compatibility, resolve drift and transfer compatible resources between projects, machines and teammates.
+The [Context view](context.md) shows selected instruction sources, memory metadata, skill and plugin origins, dependencies and integrity checks. Preview edits and their effects on other consumers of shared files. Keep versioned history, detect concurrent changes, and support recovery. Use [Profiles](profiles.md) to compose settings and references, preview compatibility, resolve drift and transfer a reviewed manifest between projects, machines and teammates.
 
 ### Observe
 
@@ -123,6 +123,8 @@ Phase 0 is complete. The starting inventory and isolated fixtures are reference 
 **Milestone.** A developer can locate a setting, explain which source wins, preview its impact and recover from an edit without hunting through files.
 
 ### Phase 2 — Reusable configurations and portability
+
+The [Linux profile workflow](profiles.md) supports typed settings and references to existing local resources. File-based collections are pinned to explicitly reviewed releases. AgentBase does not host a registry or verify publisher identity.
 
 **2.1 Profiles.** Let a developer assemble a named configuration from selected skills, MCP declarations, instructions, hooks and settings. For example, a user-created “Backend developer” profile might include review instructions and a database tool reference. Assign it to agents or projects. Record versions, dependencies and per-target exceptions. Keep machine paths and secrets in local bindings.
 

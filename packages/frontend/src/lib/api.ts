@@ -1,4 +1,5 @@
 import type { ChangeSet, ChangeHistory, BatchPreview, BatchRequest } from "@/lib/changes";
+import type * as Profiles from "@/lib/profiles";
 import type { Health } from "@/lib/health";
 import type { ContextReport, PinChange } from "@/lib/context";
 import type { Activity, ActivityOverview, Investigation } from "@/lib/activity";
@@ -55,7 +56,26 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+function profileRequest<T>(project: string, body: object, write = false) {
+  return request<T>(projectEndpoint(project, write ? "profiles/write" : "profiles/query"), {
+    method: "POST", body: JSON.stringify(write ? { operation: body, confirm: true } : body),
+  });
+}
+
 export const api = {
+  profiles: (project: string) => request<Profiles.Library>(projectEndpoint(project, "profiles")),
+  profile: (project: string, version: Profiles.Version, compare?: string) =>
+    profileRequest<Profiles.Detail>(project, { action: "show", version, compare }),
+  reviewProfile: (project: string, draft: Profiles.Draft) =>
+    profileRequest<Profiles.Review>(project, { action: "review", draft }),
+  saveProfile: (project: string, draft: Profiles.Draft, token: string) =>
+    profileRequest<Profiles.Saved>(project, { action: "save", draft, token }, true),
+  profilePlan: (project: string, selection: Profiles.Selection) =>
+    profileRequest<Profiles.Plan>(project, { action: "preview", selection }),
+  profileUndo: (project: string, profile: string) =>
+    profileRequest<Profiles.Revert>(project, { action: "revert", profile }),
+  changeProfile: (project: string, operation: Profiles.Operation) =>
+    profileRequest<Profiles.Result>(project, operation, true),
   activityHome: () => request<ActivityOverview>("/api/agentbase/activity"),
   activity: (project: string) => request<Activity>(projectEndpoint(project, "activity")),
   investigate: (project: string, subject: string, baseline?: string, focus?: string) =>

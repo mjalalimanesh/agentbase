@@ -2,7 +2,7 @@
 
 Use this checklist with the [four-phase product roadmap](product.md). AgentBase is a new product. Phases 1–4 define its scope. Backward compatibility with SkillHub Local is not required, including its CLI, API, UI and data layout. Always protect user files and keep publishing separate. A checked box means the stated work has been verified. Include a test, reproducible exercise or review result when checking a box. Check the milestone separately.
 
-**Start here.** Continue Phase 2 profiles and portability. Extend the five verified settings integrations as new sources are validated. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
+**Start here.** Continue Phase 3 monitoring and Phase 4 relationship evidence. The [profile workflow](profiles.md) is verified on Linux. Extend the five verified settings integrations as new sources are validated. The [runtime experiment](runtime-experiment.md) supports a small [live view](activity.md) and [investigation preview](investigation.md). Continue the security and inbox work alongside validation of these previews. Human pilots remain open.
 
 ## Phase 0 — Completed baseline
 
@@ -104,24 +104,32 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 
 - [x] **2.11** Define a versioned profile manifest for user-selected skills, instructions, hooks, MCP declarations and settings. Include source revisions, dependencies and local bindings.
   - [Schema 1](profiles.md) and [round-trip tests](../crates/agentbase-backend/tests/profiles.rs) cover five resource families, typed settings and dependency checks. [Local assignments](../crates/agentbase-backend/src/profiles/sync/tracking.rs) store bindings outside the shared manifest.
-- [ ] **2.12** Create, name, edit and assign profiles to projects and agents. Support per-target overrides and an empty profile built from scratch.
-- [ ] **2.13** Produce a per-target compatibility report. Explain unsupported features, missing dependencies, path mappings and permission expansions before application.
+- [x] **2.12** Create, name, edit and assign profiles to projects and agents. Support per-target overrides and an empty profile built from scratch.
+  - [Browser exercise](../scripts/test-profiles-browser.mjs) creates an empty profile, adds dependencies, edits the name, overrides the Codex switch and pins an older release to the project.
+- [x] **2.13** Produce a per-target compatibility report. Explain unsupported features, missing dependencies, path mappings and permission expansions before application.
+  - [HTTP checks](../scripts/test-profiles.mjs) cover unsupported agents, a missing local binding, dependent rows blocked by a changed script and two potential access expansions. [Review UI](../packages/frontend/src/components/profiles/ResolveRow.tsx) explains the per-agent settings and local paths.
 
 ### 2.2 Compare and synchronize
 
-- [ ] **2.21** Compare desired and actual resources, including edits made outside AgentBase. Show adds, changes, removals, conflicts and shared consumers.
-- [ ] **2.22** Resolve each conflict with keep, replace, map or skip. Preview a dry run with no writes, network access or executable activation.
+- [x] **2.21** Compare desired and actual resources, including edits made outside AgentBase. Show adds, changes, removals, conflicts and shared consumers.
+  - The [two-home exercise](../scripts/test-profiles.mjs) checks additions, changes, removals, consumers of a shared skill, conflicts and script edits made after assignment.
+- [x] **2.22** Resolve each conflict with keep, replace, map or skip. Preview a dry run with no writes, network access or executable activation.
+  - [Chromium](../scripts/test-profiles-browser.mjs) tests dry runs, local references, exceptions and stale confirmations. The [HTTP test](../scripts/test-profiles.mjs) verifies unchanged file contents during review, with mocked external calls and an inert script.
 - [x] **2.23** Apply approved changes with revision checks and recovery. Verify an unchanged second application has an empty diff. Simulate partial failure and restore the prior version.
   - The [two-home exercise](../scripts/test-profiles.mjs) verifies stale confirmation refusal, three-file synchronization and an empty second application. The [injected failure test](../crates/agentbase-backend/src/edits/batch/tests.rs) restores all files and the prior assignment after a second-file failure.
-- [ ] **2.24** Track profile revisions and drift over time. Let users compare versions and revert a selected assignment without undoing unrelated local edits.
+- [x] **2.24** Track profile revisions and drift over time. Let users compare versions and revert a selected assignment without undoing unrelated local edits.
+  - [Version and drift checks](../scripts/test-profiles.mjs) verify immutable releases, explicitly recorded drift, assignment isolation and a revert preserving a later TOML edit. Rollback covers the latest assignment. Older file changes retain their independent recovery records.
 
 ### 2.3 Sharing and portability
 
 - [x] **2.31** Export deterministic, Git-friendly manifests. Test round trips and reject embedded credentials, private history, unsafe paths and unsupported schema versions.
   - [Manifest tests](../crates/agentbase-backend/tests/profiles.rs) cover stable ordering, round trips, unknown keys, unsafe names, credential patterns and invalid schemas. The HTTP test checks the document for private fixture material. Review labels before sharing.
-- [ ] **2.32** Import on a clean machine or isolated second home. Resolve machine-specific bindings, explain unmapped resources and review executable content before enabling it.
-- [ ] **2.33** Support team and community collections with origin, revision pinning, trust review and explicit update previews. Test a changed upstream dependency.
-- [ ] **Exit 2** Reproduce a profile across two environments and a compatible second agent. Verify exceptions, repeatability, rollback and absence of secrets in the shared files.
+- [x] **2.32** Import on a clean machine or isolated second home. Resolve machine-specific bindings, explain unmapped resources and review executable content before enabling it.
+  - [Two isolated homes](../scripts/test-profiles.mjs) reproduce the export using a renamed local skill. [Browser review](../scripts/test-profiles-browser.mjs) checks missing resources, mapped handlers and confirmation before reenabling local code. Executable content stays on the destination machine.
+- [x] **2.33** Support team and community collections with origin, revision pinning, trust review and explicit update previews. Test a changed upstream dependency.
+  - [Team and community fixtures](../crates/agentbase-backend/tests/profiles.rs) verify the release chain, origin and changed dependency. [Chromium](../scripts/test-profiles-browser.mjs) shows both dependency digests, unverified identity and an assignment pinned to the earlier version. File-based sharing only.
+- [x] **Exit 2** Reproduce a profile across two environments and a compatible second agent. Verify exceptions, repeatability, rollback and absence of secrets in the shared files.
+  - [Linux exercise](profiles.md) passed via the API and browser suites with two isolated homes, Claude Code and Codex declarations, three settings files and five resource families. Recorded exceptions, deterministic export, stale mapping refusal, empty repeat and selective rollback passed. Resource references require local provision. No runtime loading claim.
 
 ## Phase 3 — Agent observability and security
 

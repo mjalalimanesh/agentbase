@@ -1,4 +1,4 @@
-import type { CodexField, CodexValue, EditableLayer, EditDelta, SettingKey } from "@/lib/agentbase";
+import type { HookSource, CodexField, CodexValue, EditableLayer, EditDelta, SettingKey } from "@/lib/agentbase";
 
 export type Destination = "shared" | "local" | "codex";
 export const filePath: Record<Destination, string> = {
@@ -21,6 +21,8 @@ export interface FileChange {
 export interface BatchPreview {
   token: string;
   files: FileChange[];
+  enabling: HookSource[];
+  inlineHooks: boolean;
   skipped: { destination: Destination; reason: "unchanged" | "alreadyPrior" | "untouched" | "diverged" | "unavailable" }[];
 }
 export interface ChangeSet {

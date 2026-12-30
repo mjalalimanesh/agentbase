@@ -87,7 +87,15 @@ pub struct Saved {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Compared {
+    pub name: String,
+    pub origin: Option<Origin>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Detail {
+    pub compared: Option<Compared>,
     pub version: Version,
     pub manifest: Manifest,
     pub document: String,
@@ -172,18 +180,23 @@ pub fn show(
     compare: Option<DigestId>,
 ) -> Result<Detail, Error> {
     let m = read(db, version)?;
-    let comparison = if let Some(revision) = compare {
-        Some(m.compare(Some(&read(
-            db,
-            &Version {
-                profile: version.profile.clone(),
-                revision,
-            },
-        )?)))
-    } else {
-        None
-    };
+    let prior = compare
+        .map(|revision| {
+            read(
+                db,
+                &Version {
+                    profile: version.profile.clone(),
+                    revision,
+                },
+            )
+        })
+        .transpose()?;
+    let comparison = prior.as_ref().map(|prior| m.compare(Some(prior)));
     Ok(Detail {
+        compared: prior.map(|prior| Compared {
+            name: prior.name,
+            origin: prior.origin,
+        }),
         version: version.clone(),
         document: m.document()?,
         manifest: m,

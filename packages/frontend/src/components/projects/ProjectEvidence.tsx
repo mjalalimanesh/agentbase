@@ -1,7 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Boxes } from "lucide-react";
 import { ProjectContext } from "@/components/projects/ProjectContext";
 import { ShieldCheck, Terminal, Activity, ChevronRight, FileCode2, History, Layers, ListTree, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
@@ -17,6 +17,8 @@ import { ProjectHealth } from "@/components/projects/ProjectHealth";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectHooks } from "@/components/projects/ProjectHooks";
 import { ProjectHistory } from "@/components/projects/ProjectHistory";
+
+const ProjectProfiles = lazy(() => import("@/components/profiles/ProjectProfiles"));
 
 const gapMessages: Record<string, string> = {
   brokenLink: "Broken link",
@@ -161,6 +163,7 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
     { id: "sources", label: "Skill sources", icon: ListTree },
     { id: "settings", label: "Settings", icon: SlidersHorizontal },
     { id: "hooks", label: "Hooks", icon: Terminal },
+    ...(result.profilesSupported ? [{ id: "profiles", label: "Profiles", icon: Boxes }] : []),
     { id: "history", label: "History", icon: History },
   ];
   const selected = items.find(item => item.id === view)?.id ?? "overview";
@@ -189,6 +192,9 @@ export function ProjectEvidence({ id, children }: { id?: string; children: React
       {selected === "sources" && <Sources scan={scan} />}
       {selected === "hooks" && <ProjectHooks id={id} />}
       {selected === "settings" && <ProjectSettings id={id} />}
+      {selected === "profiles" && <Suspense fallback={<p role="status">Loading profiles…</p>}>
+        <ProjectProfiles key={id} id={id} runtimes={Object.keys(scan.presence)} />
+      </Suspense>}
       {selected === "history" && (result.historySupported
         ? <ProjectHistory id={id} scan={scan} />
         : <p className="text-sm text-ink-muted">Private history is unavailable on this platform.</p>)}

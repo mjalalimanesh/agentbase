@@ -33,7 +33,7 @@ export interface Inventory {
 
 export type InventoryResult =
   | { enabled: false }
-  | { enabled: true; inventory: Inventory; historySupported: boolean };
+  | { enabled: true; inventory: Inventory; historySupported: boolean; profilesSupported: boolean };
 
 export interface Snapshot {
   id: number;

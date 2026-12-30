@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost on port 5173](http://localhost:5173). Add the directory containing your projects in Settings. Use **Activity** to connect a [Codex or Claude Code session](docs/activity.md). Collection starts off. The **Library** contains the existing configuration dashboard. Open a project to inspect skill sources, review [settings and permission changes](docs/settings.md), save snapshots and recover supported edits. See the [delivery checklist](docs/plan.md) for coverage limits.
+Open [localhost on port 5173](http://localhost:5173). Add the directory containing your projects in Settings. Use **Activity** to connect a [Codex or Claude Code session](docs/activity.md). Collection starts off. The **Library** contains the existing configuration dashboard. Open a project to inspect skill sources, review [settings and permission changes](docs/settings.md), save snapshots and recover supported edits. Use [Profiles](docs/profiles.md) to compare and reuse settings across projects. See the [delivery checklist](docs/plan.md) for coverage limits.
 
 The following section describes the inherited CLI. Its published package does not include the AgentBase worker.
 

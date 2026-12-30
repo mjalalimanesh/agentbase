@@ -39,6 +39,18 @@ export function FileDiff({ file, impact }: { file: FileChange; impact?: boolean 
 export function BatchDiff({ plan }: { plan: BatchPreview }) {
   return <div className="space-y-3 text-sm">
     {plan.files.map(file => <Card className="bg-base" key={file.destination}><FileDiff file={file} impact /></Card>)}
+    {(plan.enabling.length > 0 || plan.inlineHooks) && <div className="space-y-2 border-l-2 border-warning pl-3 [overflow-wrap:anywhere]">
+      <h4 className="font-medium">Review handlers before enabling hooks</h4>
+      <p className="text-xs text-ink-muted">Inspect local scripts in your editor first. This list may be incomplete. Policy and trust determine actual execution.</p>
+      {plan.inlineHooks && <p>Inline Codex hooks need manual review.</p>}
+      {plan.enabling.map(source => <div key={source.runtime + source.layer} className="text-xs space-y-1">
+        <p className="font-medium">{source.runtime} · {source.path} · {source.status}</p>
+        {source.hooks.map(hook => <p key={hook.id}>{hook.trigger} · {hook.matcher} · {hook.handler} · {hook.script
+          ? <code>{hook.script.interpreter} {hook.script.path} · {hook.script.revision?.slice(0, 12) ?? hook.script.status}</code>
+          : "Details withheld or unavailable"}</p>)}
+        {(source.gaps > 0 || source.truncated) && <p>Some handlers are unavailable.</p>}
+      </div>)}
+    </div>}
     {plan.skipped.map(item => <div key={item.destination} className="space-y-1 text-xs [overflow-wrap:anywhere]">
       <code>{filePath[item.destination]}</code>
       <p className={["diverged", "unavailable"].includes(item.reason) ? "text-warning" : "text-ink-muted"}>Skipped · {skipped[item.reason]}</p>

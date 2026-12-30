@@ -29,6 +29,8 @@ Each test process creates and removes its own temporary home. CLI checks require
 
 Linux recovery checks include a [timed permission diagnosis](settings.md#seeded-recovery-exercise), [multi-file interruption cases](settings.md#change-sets-on-linux) and [bundle pin changes](context.md). Browser times are scripted and machine-specific.
 
+The Linux [profile regression](../scripts/test-profiles.mjs) crosses two isolated homes, two projects and two compatible agents. The [browser workflow](../scripts/test-profiles-browser.mjs) checks authoring, import, dry runs, assignments, changed dependencies, trust review, rollback and deletion. Both run with the standard suites.
+
 [MCP consent tests](mcp.md#check-the-boundary) run in the API and browser suites with a mocked SDK and synthetic credentials.
 
 ## Legacy contract held by the CLI suite

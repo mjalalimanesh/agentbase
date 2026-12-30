@@ -2,6 +2,17 @@
 
 A profile describes settings and local resources you want to use together. AgentBase stores versions in a private library on this computer. Each project pins its own version, target agents, local mappings and exceptions. Saving a version never advances an assignment automatically.
 
+## Use a profile
+
+1. Open **Projects**, select a project and open **Profiles**. Choose **New profile** to start from scratch. Save an empty profile or add a setting, a shared hooks switch or a local reference. Under each entry, select its dependencies and intended consumers.
+2. Choose **Review version**. Check the entry changes and exact JSON. Saving only creates a library version. For **Import profile** or **Import update**, select a JSON file or paste the manifest. Verify its source independently.
+3. Select agents and **Compare project**. Review the local and desired declarations for each target. A shared switch can affect all handlers. Claude Code uses the inverted field `disableAllHooks`, while Codex uses `features.hooks`. File precedence, runtime trust, launch flags and managed policy can change effective behavior.
+4. Choose **Keep** for a local scalar, **Replace** to take the declared setting, **Override** to supply a target-specific value or **Skip** to exclude an entry. Map references to existing compatible resources on this computer. All potentially executable references require an explicit mapping, even with a matching revision. A different pin is a local exception. Inspect the actual local files before trusting them. A resource mapping records a relationship only. Provision any missing files separately.
+5. Resolve pending dependencies. A dependency must be available for the same target or, for a cross-agent dependency, all its selected consumers. Skips, missing sources and unresolved rows can prevent application. A retained local scalar counts as available if declared. Analyzing a declaration cannot establish that its value will work for the dependent tool.
+6. Use **Assign only** to save the review and keep project files unchanged, even with pending decisions. **Review application** appears when at least one setting is selected for writing. Inspect each file, access change and any local handlers before confirming. Only supported keys in existing Linux project files can change.
+7. Use **Refresh comparison** after local edits. Ordinary comparisons do not write history. **Record check** saves counts against the current assignment. The difference count includes diverging scalar values, unresolved entries and differing pins, including retained local exceptions. A second application with no outstanding write has no file diff.
+8. Use **Viewing version** and **Compare against** to inspect previous releases. **Preview rollback** covers the latest assignment or application. Selective recovery preserves unrelated local changes and explicitly skips files with conflicting edits. Review skips before reverting the assignment. For older file operations, use [change set recovery](settings.md#change-sets-on-linux).
+
 ## Portable manifest
 
 A version 1 file can be as small as this.

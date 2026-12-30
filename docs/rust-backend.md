@@ -51,6 +51,9 @@ The caller provides a legacy project ID. Fastify resolves it from currently disc
 | GET /settings | Inspect [Claude Code settings](settings.md) and permission declarations without executing hooks. |
 | POST /settings/preview | Preview a typed project edit or restore. Never send a path. |
 | POST /settings/apply | Supply the identical edit, its preview token and confirm true. Changes to the source or inspected layers require a fresh preview. |
+| GET /profiles | Read the [private library and mapping catalog](profiles.md#local-contract) on Linux. |
+| POST /profiles/query | Validate and review a draft, inspect a pinned version, compare a selection or preview rollback. |
+| POST /profiles/write | Confirm a library operation, assignment, drift record, application or rollback. |
 | GET /changes | List [multi-file recovery records](settings.md#change-sets-on-linux) and current revision status. |
 | POST /changes/preview | Preview supported updates or recovery of a change set. |
 | POST /changes/apply | Submit the reviewed request, token and confirm true. Inspect the outcome and individual file states. |

@@ -196,6 +196,7 @@ fn named_empty_profile_versions_and_concurrent_draft_reviews() {
     assert_eq!(detail["comparison"][0]["before"], Value::Null);
     assert_eq!(detail["history"].as_array().unwrap().len(), 2);
     assert_eq!(detail["manifest"]["name"], "Renamed");
+    assert_eq!(detail["compared"]["name"], "Project basics");
     assert!(matches!(
         write(home, &p, json!({"action":"delete","version":base})),
         Err(Error::Conflict)
