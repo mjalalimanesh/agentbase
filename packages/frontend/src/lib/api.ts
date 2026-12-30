@@ -89,7 +89,7 @@ export const api = {
     }),
   inbox: (project: string) => request<Inbox.Report>(projectEndpoint(project, "inbox")),
   inboxOverview: () => request<Inbox.Overview>("/api/agentbase/inbox"),
-  notices: () => request<{ enabled: false } | { enabled: true; keys: string[] }>("/api/agentbase/notices"),
+  notices: () => request<Inbox.NoticeResponse>("/api/agentbase/notices"),
   updateInbox: (project: string, change: Inbox.Change) =>
     request<Inbox.Report>(projectEndpoint(project, "inbox"), {
       method: "POST", body: JSON.stringify({ change, confirm: true }),

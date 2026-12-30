@@ -5,6 +5,7 @@ import { ArrowRight, BellRing, ChevronRight, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { runtimeName, timeText } from "@/lib/activity";
 import { categories, severity, type Category, type Overview } from "@/lib/inbox";
+import { DesktopSettings } from "@/components/inbox/DesktopAlerts";
 import { briefTitle } from "@/components/inbox/guidance";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -108,6 +109,7 @@ export default function InboxHome() {
       actions={<Button size="sm" variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>
         <RefreshCw size={14} />Refresh
       </Button>} />
+    <DesktopSettings />
     <Streams data={query.isError ? null : query.data} />
   </>;
 }

@@ -6,6 +6,9 @@ export type Rule = "configuration" | "accessExpansion" | "hookChange" | "sensiti
   "permissionChange" | "recursiveRemoval" | "policyWrite" | "unrestrictedCommand" | "mcpConcern" |
   "possibleInjection" | "possibleBypass" | "possibleExposure" | "denied" | "waiting" | "interrupted" |
   "failure" | "completed";
+export type NoticeResponse = { enabled: false } | { enabled: true; keys: string[] };
+export type DesktopAlerts = { mode: "on"; baseline: string[] } |
+  { mode: "off" | "requesting" | "blocked" | "unavailable" | "failed" };
 export type Category = "security" | "failure" | "blocked" | "milestone";
 export type Severity = Finding["severity"];
 export type State = "open" | "investigating" | "acknowledged" | "exception";

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { DesktopAlerts } from "@/lib/inbox";
 import type { Agent, Skill, WSProgressEvent } from "@/lib/types";
 
 const MAX_PROGRESS = 50;
@@ -9,6 +10,8 @@ interface AppState {
   selectedAgent: string | null;
   progress: WSProgressEvent[];
   wsConnected: boolean;
+  desktopAlerts: DesktopAlerts;
+  setDesktopAlerts: (settings: DesktopAlerts) => void;
 
   setAgents: (agents: Agent[]) => void;
   setSkills: (skills: Skill[]) => void;
@@ -24,6 +27,8 @@ export const useAppStore = create<AppState>((set) => ({
   selectedAgent: null,
   progress: [],
   wsConnected: false,
+  desktopAlerts: { mode: "off" },
+  setDesktopAlerts: (desktopAlerts) => set({ desktopAlerts }),
 
   setAgents: (agents) => set({ agents }),
   setSkills: (skills) => set({ skills }),
