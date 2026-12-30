@@ -40,6 +40,10 @@ await isolatedHome(async fixture => {
     assert.ok(!JSON.stringify(result).includes(token));
     assert.ok(!JSON.stringify(result).includes(fixture.root));
     assert.equal(result.inventory.skills.length, 10);
+    // A foreground scan can coincide with background polls and a second tab.
+    const requests = [inventory, path + '/health', path + '/hooks', path + '/settings'];
+    const burst = await Promise.all(Array.from({ length: 12 }, (_, i) => request(requests[i % requests.length])));
+    for (const i of [0, 4, 8]) assert.deepEqual(burst[i].inventory.skills, result.inventory.skills);
     await put(join(project, '.mcp.json'), { mcpServers: {
       PRIVATE_SERVER: { type: 'http', url: 'http://example.invalid/PRIVATE_ADDRESS', headers: { Authorization: 'Bearer PRIVATE_VALUE' } },
     } });

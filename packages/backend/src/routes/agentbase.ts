@@ -5,9 +5,18 @@ const path = "/api/agentbase/projects/:id";
 type ProjectRequest = FastifyRequest<{ Params: { id: string } }>;
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
 
+// A completed request body can close before a worker slot is available.
+// Watch the response socket for an actual client disconnect.
+function clientSignal(reply: FastifyReply): AbortSignal {
+  const controller = new AbortController();
+  if (reply.raw.destroyed) controller.abort();
+  else reply.raw.once("close", () => controller.abort());
+  return controller.signal;
+}
+
 async function run(request: ProjectRequest, reply: FastifyReply, operation: ProjectOperation) {
   try {
-    return await projectOperation(request.params.id, operation);
+    return await projectOperation(request.params.id, operation, clientSignal(reply));
   } catch (error) {
     if (error instanceof AgentBaseError) {
       return reply.code(error.status).send({ error: error.message });
@@ -19,15 +28,15 @@ async function run(request: ProjectRequest, reply: FastifyReply, operation: Proj
 export default async function agentbaseRoutes(app: FastifyInstance) {
 
   app.get("/api/agentbase/activity", async (_req, reply) => {
-    try { return await agentBaseOverview("activity"); }
+    try { return await agentBaseOverview("activity", clientSignal(reply)); }
     catch { return reply.code(503).send({ error: "Activity unavailable" }); }
   });
   app.get("/api/agentbase/notices", async (_req, reply) => {
-    try { return await agentBaseOverview("notices"); }
+    try { return await agentBaseOverview("notices", clientSignal(reply)); }
     catch { return reply.code(503).send({ error: "Notices unavailable" }); }
   });
   app.get("/api/agentbase/inbox", async (_req, reply) => {
-    try { return await agentBaseOverview("inbox"); }
+    try { return await agentBaseOverview("inbox", clientSignal(reply)); }
     catch { return reply.code(503).send({ error: "Inbox unavailable" }); }
   });
   app.get(path + "/inbox", async (req: ProjectRequest, reply) => run(req, reply, { type: "inbox" }));

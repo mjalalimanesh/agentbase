@@ -12,6 +12,9 @@ export const agentBaseEnabled = !!executable;
 const MAX_RESPONSE = 16 * 1024 * 1024;
 const MAX_REQUEST = 1024 * 1024;
 const MAX_WORKERS = 4;
+const MAX_PENDING = 12;
+const MAX_WAIT_MS = 2500;
+const waiting = new Set<() => void>();
 let running = 0;
 
 export type ProjectOperation =
@@ -49,10 +52,43 @@ function unavailable() {
   return new AgentBaseError(503, "AgentBase is unavailable");
 }
 
-async function runWorker(input: string): Promise<unknown> {
-  if (!executable || !isAbsolute(executable) || running >= MAX_WORKERS) throw unavailable();
+// Queue before discovery. A request resumed after a burst must resolve the
+// current project and trust settings. It has no authority from an earlier read.
+async function withWorker<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+  if (!executable || !isAbsolute(executable) || signal?.aborted) throw unavailable();
+  if (running < MAX_WORKERS) {
+    running++;
+  } else {
+    if (waiting.size >= MAX_PENDING) throw unavailable();
+    await new Promise<void>((resolve, reject) => {
+      const finish = (admitted: boolean) => {
+        if (!waiting.delete(resume)) return;
+        clearTimeout(timeout);
+        signal?.removeEventListener("abort", cancel);
+        if (admitted) resolve();
+        else reject(unavailable());
+      };
+      const resume = () => finish(true);
+      const cancel = () => finish(false);
+      const timeout = setTimeout(cancel, MAX_WAIT_MS);
+      waiting.add(resume);
+      signal?.addEventListener("abort", cancel, { once: true });
+    });
+  }
+  try {
+    if (signal?.aborted) throw unavailable();
+    return await work();
+  } finally {
+    // Pass the reserved slot directly to the oldest live waiter.
+    const next = waiting.values().next();
+    if (next.done) running--;
+    else next.value();
+  }
+}
+
+async function runWorker(input: string, signal?: AbortSignal): Promise<unknown> {
+  if (!executable || signal?.aborted) throw unavailable();
   if (Buffer.byteLength(input) > MAX_REQUEST) throw new AgentBaseError(413, "Request too large");
-  running++;
   try {
     const home = homedir();
     const text = await new Promise<string>((resolve, reject) => {
@@ -73,15 +109,20 @@ async function runWorker(input: string): Promise<unknown> {
       });
       let bytes = 0;
       const chunks: Buffer[] = [];
-      child.on("error", () => reject(unavailable()));
-      child.stdin.on("error", () => reject(unavailable()));
+      // Once submitted, an operation runs once, even if its HTTP client
+      // disconnects. Keep counting failed children until their pipes close.
+      let failed = false;
+      child.on("error", () => { failed = true; });
+      const stop = () => { failed = true; child.kill("SIGKILL"); };
+      child.stdin.on("error", stop);
+      child.stdout.on("error", stop);
       child.stdout.on("data", (chunk: Buffer) => {
         bytes += chunk.length;
         if (bytes > MAX_RESPONSE) child.kill("SIGKILL");
         else chunks.push(chunk);
       });
       child.on("close", code => {
-        if (code !== 0 || bytes > MAX_RESPONSE) reject(unavailable());
+        if (failed || code !== 0 || bytes > MAX_RESPONSE) reject(unavailable());
         else resolve(Buffer.concat(chunks).toString("utf8"));
       });
       child.stdin.end(input);
@@ -96,12 +137,14 @@ async function runWorker(input: string): Promise<unknown> {
   } catch (err) {
     if (err instanceof AgentBaseError) throw err;
     throw unavailable();
-  } finally {
-    running--;
   }
 }
 
-export async function projectOperation(id: string, operation: ProjectOperation) {
+export function projectOperation(id: string, operation: ProjectOperation, signal?: AbortSignal) {
+  return withWorker(signal, () => forProject(id, operation, signal));
+}
+
+async function forProject(id: string, operation: ProjectOperation, signal?: AbortSignal) {
   const { projectDirs } = await loadConfig();
   const projects = await discoverProjects(projectDirs || []);
   const matches = [...new Set(projects.filter(p => p.id === id).map(p => p.path))];
@@ -122,18 +165,23 @@ export async function projectOperation(id: string, operation: ProjectOperation) 
     }
     operation = { ...operation, peer: others[0] };
   }
-  return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }));
+  return runWorker(JSON.stringify({ version: 1, action: "project", parent, project, operation }), signal);
 }
 
-export async function agentBaseOverview(view: "inbox" | "activity" | "notices") {
+type View = "inbox" | "activity" | "notices";
+export async function agentBaseOverview(view: View, signal?: AbortSignal) {
   if (!agentBaseEnabled) return { enabled: false };
+  return withWorker(signal, () => acrossProjects(view, signal));
+}
+
+async function acrossProjects(view: View, signal?: AbortSignal) {
   const { projectDirs } = await loadConfig();
   const trusted = new Set(await getTrustedDirs());
   const projects = [...new Map((await discoverProjects(projectDirs || [])).map(p => [p.path, p])).values()];
   const allowed = projects.filter(p => trusted.has(dirname(p.path)) &&
     projects.filter(other => other.id === p.id).length === 1);
   const roots = allowed.map(p => [dirname(p.path), p.path]);
-  const result = await runWorker(JSON.stringify({ version: 1, action: "overview", roots, view })) as {
+  const result = await runWorker(JSON.stringify({ version: 1, action: "overview", roots, view }), signal) as {
     observedAt: number; rows: unknown[];
   };
   if (!Array.isArray(result.rows) || result.rows.length !== allowed.length) throw unavailable();

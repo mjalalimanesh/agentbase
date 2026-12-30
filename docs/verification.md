@@ -35,6 +35,8 @@ Run `cargo test --workspace --locked --test security -- --nocapture` for the ann
 
 [MCP consent tests](mcp.md#check-the-boundary) run in the API and browser suites with a mocked SDK and synthetic credentials.
 
+The [capacity test](../scripts/test-worker-capacity.mjs) holds four fake workers open and checks cancellation, a full queue, timeout, stale trust, pipe failure and a disconnected writer. The [HTTP exercise](../scripts/test-agentbase.mjs) sends 12 simultaneous reads to the compiled worker.
+
 For session context, `cargo test --workspace --locked --test origin` uses synthetic checkouts and a Linux byte forwarder. The [API exercise](../scripts/test-relationships.mjs) covers concurrency and offline collection. [Chromium](../scripts/test-relationships-browser.mjs) checks cross-session links and revocation. The [installed CLI experiment](runtime-experiment.md#hook-experiment) is optional and isolated from the normal regression suite.
 
 [Workflow trace verification](traces.md#access-boundaries) covers prepared files in three external formats, HTTP replay, expiry, deletion, audit downloads and recovery. These tests require no runtime or collector.
