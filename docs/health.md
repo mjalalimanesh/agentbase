@@ -2,6 +2,16 @@
 
 Open a project and choose **Health**. Inspect high-severity findings first. Expand a finding for the matching layer, a scoped evidence ID, its limitations and a review action. **Compare access** shows Claude Code and Codex declarations side by side. **Re-scan** reads the current files. The authenticated [health endpoint](rust-backend.md) writes no history and performs no live MCP discovery.
 
+## Compare projects
+
+With at least two configured projects, open **Health → Compare access → Compare projects**. Choose the runtime in each column and a project on the right. **Compare** reads both projects. Changing runtimes uses the same observations until you choose **Read again**. Each source link opens its own project. Switching projects clears the comparison.
+
+- For the same runtime, **Different** highlights differing summaries with sufficient coverage. Different runtime models stay side by side without a comparison label. Equal counts can represent different files, rules, tools or identities. No badge can establish equality.
+- The [access summary](../crates/agentbase-backend/src/health/access.rs) distinguishes a parsed empty layer from no parsed source. Unreadable, malformed, truncated or unsupported input can leave a partial result. An empty permission count gives no answer about effective access.
+- MCP totals count declarations, including disabled entries and overlapping names. Authentication methods are hints. An empty tool filter list and a missing list have different meanings. A list count includes repetitions. Neither list length nor a server declaration verifies tool availability.
+- Reads occur at separate times, within each configured project's normal trust boundary. There is no live MCP query, shared history, or special grant linking the projects. Use [linked worktree investigations](investigation.md#compare-linked-worktrees-on-linux) to compare earlier saved observations.
+- The [two-project exercise](../scripts/test-access-browser.mjs) checks both runtime choices, a missing source, a malformed override, a failed refresh, a recovery and scoped links at desktop and narrow widths.
+
 ## Reading a result
 
 A declaration describes configured access. Installation, availability, loading, tool invocation and completion each need separate evidence. The [activity view](activity.md) can establish some invocations and outcomes. It cannot establish which configuration an agent used. Unknown means there was no supported evidence. Inferences carry a hypothesis label.

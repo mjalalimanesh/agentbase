@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, ShieldCheck, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
-import { layerName, type CodexField, type Rule } from "@/lib/agentbase";
+import { layerName } from "@/lib/agentbase";
 import { authName, guidance, runtimeName, type Health, type Finding } from "@/lib/health";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AccessComparison } from "@/components/projects/AccessComparison";
 import { Card } from "@/components/ui/card";
 
 const severity = { high: "danger", medium: "warning", low: "default" } as const;
@@ -66,69 +67,6 @@ function Findings({ report }: { report: Health }) {
   );
 }
 
-const sourceClass = "block text-accent mt-1 text-xs hover:underline";
-function Access({ report }: { report: Health }) {
-  const policies = (...tools: Rule["tool"][]) => {
-    const rules = report.claude.sources.flatMap(s => s.rules).filter(r => tools.includes(r.tool));
-    const policies = ["deny", "ask", "allow"].flatMap(p => {
-      const count = rules.filter(r => r.policy === p).length;
-      return count ? [count + " " + p] : [];
-    });
-    return policies.join(" · ") || "Unknown";
-  };
-  const field = (key: CodexField) => {
-    const f = report.codex.resolutions.find(r => r.key === key);
-    if (!f?.value || !f.winner) return "Unknown";
-    return f.value + " (" + layerName[f.winner].toLowerCase() + (f.incomplete ? ", partial" : "") + ")";
-  };
-  const hooks = (runtime: keyof typeof runtimeName) => {
-    const sources = report.hooks.filter(s => s.runtime === runtime);
-    const count = sources.reduce((n, s) => n + s.handlers, 0);
-    const commands = sources.reduce((n, s) => n + s.commands, 0);
-    const disabled = report.claude.resolutions.find(r => r.key === "disableAllHooks")?.value;
-    return <>{count} handler{count === 1 ? "" : "s"} · {commands} command{commands === 1 ? "" : "s"}
-      <span className="block text-xs text-ink-muted mt-1">{runtime === "codex" ? "Feature · " + field("features.hooks") : "Disable all · " + (disabled ?? "Unknown")}</span>
-      <Link to="?view=hooks" className={sourceClass}>Inspect hooks</Link></>;
-  };
-  const servers = (runtime: keyof typeof runtimeName) => {
-    const list = report.mcp.filter(s => s.runtime === runtime).flatMap(s => s.servers);
-    const auth = [...new Set(list.flatMap(s => s.authentication))].map(k => authName[k]);
-    return <>{list.length} MCP declaration{list.length === 1 ? "" : "s"}
-      <span className="block text-xs text-ink-muted mt-1">Auth · {auth.join(", ") || "Unknown"}</span>
-      <a href="#mcp-declarations" className={sourceClass}>Inspect sources</a></>;
-  };
-  const setting = (content: ReactNode, runtime: keyof typeof runtimeName) => <>{content}
-    <Link className={sourceClass} to={"?view=settings&runtime=" + runtime}>View settings</Link></>;
-  const rows: [string, ReactNode, ReactNode][] = [
-    ["Filesystem", setting(<>Read · {policies("read")}<br />Write · {policies("edit")}</>, "claude-code"),
-      setting(field("default_permissions") === "Unknown" ? field("sandbox_mode") : field("default_permissions"), "codex")],
-    ["Network", setting(policies("network"), "claude-code"), setting(<>Workspace · {field("sandbox_workspace_write.network_access")}<br />Search · {field("web_search")}</>, "codex")],
-    ["Shell approvals", setting(policies("shell"), "claude-code"), setting(field("approval_policy"), "codex")],
-    ["Tools and auth", servers("claude-code"), servers("codex")],
-    ["Hooks", hooks("claude-code"), hooks("codex")],
-  ];
-  return (
-    <section className="space-y-3" id="configured-access">
-      <h3 className="text-sm font-semibold">Configured access</h3>
-      <p className="text-xs leading-relaxed text-ink-muted">Claude Code counts matching rule types across layers. Codex shows selected file values. Runtime flags, trust and managed policies can change the result.</p>
-      <Card className="divide-y divide-line p-0 text-sm">
-        <div className="hidden sm:grid grid-cols-[0.8fr_1fr_1fr] p-4 font-medium gap-3 bg-raised/40">
-          <span>Capability</span><span>Claude Code</span><span>Codex</span>
-        </div>
-        {rows.map(([name, a, b]) => <div key={name} className="grid grid-cols-2 sm:grid-cols-[0.8fr_1fr_1fr] p-4 gap-3 [overflow-wrap:anywhere]">
-          <h4 className="font-medium col-span-2 sm:col-span-1">{name}</h4>
-          <div><strong className="block sm:hidden text-xs text-ink-muted mb-1">Claude Code</strong>{a}</div>
-          <div><strong className="block sm:hidden text-xs text-ink-muted mb-1">Codex</strong>{b}</div>
-        </div>)}
-      </Card>
-      <details className="text-xs leading-relaxed text-ink-muted">
-        <summary className="cursor-pointer font-medium text-ink">What can this comparison establish?</summary>
-        <p className="mt-2">Configured means declared in a file. Availability needs a separate check. A loaded resource needs runtime confirmation. Invocation and completion require separate events. Hypotheses are inferred. Gaps and unsupported values remain unknown. <Link to="?view=activity" className="text-accent hover:underline">Check observed activity</Link></p>
-      </details>
-    </section>
-  );
-}
-
 function Declarations({ report }: { report: Health }) {
   return (
     <section id="mcp-declarations" className="space-y-3">
@@ -164,6 +102,11 @@ function Declarations({ report }: { report: Health }) {
 
 export function ProjectHealth({ id }: { id: string }) {
   const query = useQuery({ queryKey: ["agentbase", id, "health"], queryFn: () => api.projectHealth(id), retry: false });
+  const { hash } = useLocation();
+  const loaded = !!query.data && !query.isError;
+  useEffect(() => {
+    if (loaded && hash === "#mcp-declarations") document.getElementById("mcp-declarations")?.scrollIntoView();
+  }, [id, hash, loaded]);
   if (query.isError) return <Card role="alert" className="space-y-2 text-sm">
     <p>Could not inspect configuration. The last scan may be stale.</p>
     <Button size="sm" variant="secondary" onClick={() => query.refetch()}>Retry health check</Button>
@@ -183,7 +126,7 @@ export function ProjectHealth({ id }: { id: string }) {
         </div>
       </div>
       <Findings report={report} />
-      <Access report={report} />
+      <AccessComparison key={id} id={id} report={report} />
       <Declarations report={report} />
     </div>
   );

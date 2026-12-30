@@ -1,5 +1,6 @@
 //! Inspect local configuration without interpreting file contents as activity.
 //! Only fixed source labels, enums, counts and scoped identifiers cross this boundary.
+pub mod access;
 pub(crate) mod credentials;
 pub mod mcp;
 
@@ -108,37 +109,7 @@ pub struct Report {
     pub mcp: Vec<mcp::Source>,
     pub claude: settings::SettingsReport,
     pub codex: codex::Report,
-    pub hooks: Vec<HookCount>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HookCount {
-    pub runtime: Runtime,
-    pub path: &'static str,
-    pub layer: Layer,
-    pub status: Status,
-    pub handlers: usize,
-    pub commands: usize,
-    pub gaps: usize,
-}
-
-impl From<&hooks::Source> for HookCount {
-    fn from(s: &hooks::Source) -> Self {
-        Self {
-            runtime: s.runtime,
-            path: s.path,
-            layer: s.layer,
-            status: s.status,
-            handlers: s.hooks.len(),
-            commands: s
-                .hooks
-                .iter()
-                .filter(|h| h.handler == hooks::Handler::Command)
-                .count(),
-            gaps: s.gaps + s.hooks.iter().filter(|h| h.unrecognized).count(),
-        }
-    }
+    pub access: BTreeMap<Runtime, access::Summary>,
 }
 
 #[derive(Clone, Copy)]
@@ -272,10 +243,10 @@ pub fn inspect(project: &Project, home: &Path) -> Result<Report, LocalError> {
         findings,
         incomplete,
         truncated,
+        access: access::summaries(&claude, &codex, &hooks, &mcp),
         mcp,
         claude,
         codex,
-        hooks: hooks.sources.iter().map(HookCount::from).collect(),
     })
 }
 

@@ -268,3 +268,86 @@ fn snapshots_distinguish_script_changes_configuration_and_project_scope() {
             .is_empty()
     );
 }
+
+#[test]
+fn access_summaries_distinguish_empty_partial_missing_and_hidden_declarations() {
+    use agentbase_backend::{
+        registry::Runtime,
+        settings::{Policy, ToolClass},
+    };
+    let dir = tempdir().unwrap();
+    let home = dir.path();
+    let root = home.join("example");
+    fs::create_dir(&root).unwrap();
+    let project = Project::open(home, &root).unwrap();
+    let missing = health::inspect(&project, home).unwrap();
+    for access in missing.access.values() {
+        assert!(access.mcp.coverage.layers.is_empty() && !access.mcp.coverage.partial);
+        assert!(access.hooks.coverage.layers.is_empty() && !access.hooks.coverage.partial);
+        assert!(access.rules.is_empty());
+    }
+    put(&root, ".mcp.json", "{}");
+    let unsupported = health::inspect(&project, home).unwrap();
+    let coverage = &unsupported.access[&Runtime::ClaudeCode].mcp.coverage;
+    assert!(coverage.layers.is_empty() && coverage.partial);
+    put(&root, ".mcp.json", r#"{"mcpServers":{}}"#);
+    put(
+        &root,
+        ".claude/settings.json",
+        r#"{"permissions":{"allow":["Bash(PRIVATE)","Read"]},
+        "hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh PRIVATE"}]}]}}"#,
+    );
+    put(
+        &root,
+        ".claude/settings.local.json",
+        r#"{"permissions":{"deny":["Bash(PRIVATE)"]}}"#,
+    );
+    put(home, ".claude/settings.json", "{invalid");
+    put(
+        home,
+        ".codex/config.toml",
+        r#"
+        [mcp_servers.PRIVATE]
+        url = "https://example.invalid/PRIVATE"
+        bearer_token_env_var = "PRIVATE"
+        enabled_tools = ["PRIVATE", "PRIVATE_SECOND"]
+        disabled_tools = []
+        enabled = false"#,
+    );
+    put(
+        &root,
+        ".codex/config.toml",
+        r#"
+        [hooks]
+        [mcp_servers.PRIVATE]
+        command = "PRIVATE"
+        disabled_tools = ["PRIVATE"]
+        [mcp_servers.second]
+        command = "PRIVATE"
+        enabled_tools = [true]"#,
+    );
+    let report = health::inspect(&project, home).unwrap();
+    let claude = &report.access[&Runtime::ClaudeCode];
+    assert!(claude.settings.partial && claude.hooks.coverage.partial);
+    assert!(claude.settings.layers.contains(&Layer::Local));
+    assert_eq!(claude.rules[&ToolClass::Shell][&Policy::Allow], 1);
+    assert_eq!(claude.rules[&ToolClass::Shell][&Policy::Deny], 1);
+    assert_eq!(claude.rules[&ToolClass::Read][&Policy::Allow], 1);
+    assert_eq!((claude.hooks.declarations, claude.hooks.commands), (1, 1));
+    assert_eq!(claude.mcp.declarations, 0);
+    assert!(claude.mcp.coverage.layers.contains(&Layer::Project));
+    assert!(!claude.mcp.coverage.partial);
+    let codex = &report.access[&Runtime::Codex];
+    assert!(codex.hooks.coverage.partial && codex.hooks.coverage.layers.is_empty());
+    let mcp = &codex.mcp;
+    assert!(mcp.coverage.partial);
+    assert_eq!(mcp.coverage.layers.len(), 2);
+    assert_eq!((mcp.declarations, mcp.disabled, mcp.overlapping), (3, 1, 2));
+    assert_eq!((mcp.allowed_lists, mcp.allowed_entries), (1, 2));
+    assert_eq!((mcp.denied_lists, mcp.denied_entries), (2, 1));
+    assert!(mcp.authentication.contains(&Auth::Environment));
+    let serialized = serde_json::to_string(&report.access).unwrap();
+    for raw in ["PRIVATE", "example.invalid", root.to_str().unwrap()] {
+        assert!(!serialized.contains(raw));
+    }
+}

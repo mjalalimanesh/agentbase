@@ -1,9 +1,9 @@
-import type { CodexField, CodexReport, CodexValue, Layer, SettingKey, SettingsReport } from "@/lib/agentbase";
+import type { CodexField, CodexReport, CodexValue, Layer, Rule, SettingKey, SettingsReport } from "@/lib/agentbase";
 
 export type HealthCheck = "credential" | "cleartext" | "malformedServer" | "overlappingName"
   | "missingDependency" | "unreadableDependency" | "permissionConflict" | "wideAllow"
   | "unrestrictedSandbox" | "mixedModels" | "duplicateSkill" | "brokenLink" | "possibleInstructionConflict";
-type Runtime = "codex" | "claude-code";
+export type Runtime = "codex" | "claude-code";
 export interface Finding {
   check: HealthCheck;
   severity: "high" | "medium" | "low";
@@ -37,11 +37,28 @@ export interface Server {
   deniedTools: number | null;
   dependency: "present" | "missing" | "unreadable" | null;
 }
+export type Coverage = { layers: Layer[]; partial: boolean };
+export interface AccessSummary {
+  settings: Coverage;
+  rules: Partial<Record<Rule["tool"], Partial<Record<Rule["policy"], number>>>>;
+  hooks: { coverage: Coverage; declarations: number; commands: number };
+  mcp: {
+    coverage: Coverage;
+    declarations: number;
+    disabled: number;
+    overlapping: number;
+    authentication: Auth[];
+    allowedLists: number;
+    deniedLists: number;
+    allowedEntries: number;
+    deniedEntries: number;
+  };
+}
 export interface Health {
   observedAt: number;
   claude: SettingsReport;
   codex: CodexReport;
-  hooks: (Source & { handlers: number; commands: number; gaps: number })[];
+  access: Record<Runtime, AccessSummary>;
   mcp: (Source & { servers: Server[]; truncated: boolean })[];
   incomplete: boolean;
   truncated: boolean;

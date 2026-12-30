@@ -88,7 +88,7 @@ These checks describe the starting point. Reuse their fixtures when helpful. Fur
 ### 1.4 Capability and permission intelligence
 
 - [x] **1.41** Compare filesystem scope, network, shell approval policy, tool access, hooks and authentication methods by project and runtime. Link to sources and distinguish configured, available, loaded, invoked, completed, inferred and unknown.
-  - The [Health tab](health.md) compares selected Claude Code and Codex declarations within each project. [Browser checks](../scripts/test-project-browser.mjs) cover unknowns, source navigation and tool authentication hints. Runtime use needs independent evidence.
+  - The [Health tab](health.md) compares selected Claude Code and Codex declarations within or [across projects](health.md#compare-projects). [Two-project checks](../scripts/test-access-browser.mjs) verified partial coverage and scoped links. [Browser checks](../scripts/test-project-browser.mjs) cover unknowns, source navigation and tool authentication hints. Runtime use needs independent evidence.
 - [x] **1.42** Flag exposed credential patterns, insecure MCP settings, executable hook changes and expanded permissions. Ensure values never appear in findings, logs or exports.
   - [Classification and history tests](../crates/agentbase-backend/tests/health.rs) cover inline values, remote cleartext, changed commands and scripts and potential permission expansions. The [authenticated API](../scripts/test-agentbase.mjs) and browser keep fixture values out of results. No raw finding export is enabled.
 - [x] **1.43** Record skill and plugin source, pinned revision, dependencies and integrity evidence. Distinguish a missing origin from a confirmed mismatch.
