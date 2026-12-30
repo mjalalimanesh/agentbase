@@ -71,6 +71,7 @@ export function Evidence({ nav }: { nav: Navigation }) {
         <span className="text-xs font-mono text-ink-muted">{step(index)}</span>
         <h3 className="font-semibold text-sm">{title(s)} · {role(s)}</h3>
         <OutcomeBadge outcome={s.outcome} />
+        {s.runtime && <span className="text-xs text-ink-muted">Reported runtime · {s.runtime}</span>}
         <span className="text-xs text-ink-muted sm:ml-auto">{formats[s.format]} · {short(s.sourceTrace)} · Span {short(s.id)}</span>
       </div>
       {warnings.length > 0 && <p className="text-sm flex gap-2 items-center"><AlertTriangle size={15} className="text-warning shrink-0" />
@@ -84,6 +85,11 @@ export function Evidence({ nav }: { nav: Navigation }) {
           ["Started", s.startMs == null ? "Unknown" : new Date(s.startMs).toISOString().replace("T", " ")],
         ].map(([label, value]) => <div key={label} className="space-y-1"><dt className="text-ink-muted">{label}</dt><dd className="leading-relaxed">{value}</dd></div>)}
       </dl>
+      {s.operation && <p className="text-xs text-ink-muted">Reported operation {short(s.operation)}</p>}
+      {(s.lastProgressMs != null || s.budgetMs != null) && <p className="text-xs leading-relaxed text-ink-muted">
+        Last progress {s.lastProgressMs == null ? "unknown" : new Date(s.lastProgressMs).toISOString()} · Inactivity budget {duration(s.budgetMs)} ·
+        Source cutoff {graph.observedThroughMs == null ? "unknown" : new Date(graph.observedThroughMs).toISOString()}
+      </p>}
       {s.measurements.map(m => <p key={m.id} className="text-xs text-ink-muted">
         {human(m.scope)} report {short(m.id)} · Tokens {numberText(m.values.tokens)} · CPU {duration(m.values.cpuMs)} · Cost {usd(m.values.costMicrosUsd)}
       </p>)}

@@ -210,7 +210,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 - [x] **4.21** Detect stalls, repeated failures, redundant tool calls and coordination bottlenecks. Include an expected retry and a legitimately slow task as controls.
   - [Diagnostic controls](../crates/agentbase-backend/tests/traces.rs) distinguish slow work from stalls, expected retries from repeated failure, repeated operations from replay and measured waiting from an apparent gap.
 - [x] **4.22** Aggregate duration, tool usage, resources and cost without double-counting parallel or nested work. Label incomplete totals and distinguish elapsed time from summed work.
-  - The [12-span fixture](../packages/frontend/src/lib/examples/workflow.json) yields 10,000 ms elapsed, 14,900 ms summed work and 400 tokens after nested reports. [Tests](../crates/agentbase-backend/tests/traces.rs) cover duplicated and conflicting amounts, zero, missing metrics, partial totals and child intervals without a timed parent.
+  - The [12-span fixture](../packages/frontend/src/lib/examples/workflow.json) yields 10,000 ms elapsed, 14,900 ms summed work and 400 tokens after nested reports. [Tests](../crates/agentbase-backend/tests/traces.rs) cover duplicated and conflicting amounts, zero, missing metrics, partial totals and child intervals without a timed parent. For 128 interval combinations, uncovered time plus the union matched elapsed time. The [timeline test](../scripts/test-traces-browser.mjs) follows the spans on both sides of a gap and checks the audit offsets.
 
 ### 4.3 System security
 

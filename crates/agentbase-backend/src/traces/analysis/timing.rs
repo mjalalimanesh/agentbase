@@ -12,11 +12,21 @@ pub struct SpanTime {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Uncovered {
+    pub after: ResourceId,
+    pub before: ResourceId,
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Timing {
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
     pub elapsed_ms: Option<u64>,
     pub covered_ms: Option<u64>,
+    pub uncovered: Vec<Uncovered>,
     pub summed_work_ms: Option<u64>,
     pub spans: Vec<SpanTime>,
     pub partial: bool,
@@ -33,6 +43,32 @@ fn union(mut intervals: Vec<Window>) -> u64 {
         end = end.max(b);
     }
     total
+}
+
+// Keep the actual boundary spans so an investigator can inspect both sides.
+// These are holes between complete intervals, never estimates of waiting time.
+fn uncovered(windows: &BTreeMap<&ResourceId, Window>) -> Vec<Uncovered> {
+    let mut ordered: Vec<_> = windows.iter().map(|(&id, &(a, b))| (a, b, id)).collect();
+    ordered.sort_unstable();
+    let Some(&(_, mut end, mut last)) = ordered.first() else {
+        return vec![];
+    };
+    let mut gaps = Vec::new();
+    for (a, b, id) in ordered.into_iter().skip(1) {
+        if end < a {
+            gaps.push(Uncovered {
+                after: last.clone(),
+                before: id.clone(),
+                start_ms: end,
+                end_ms: a,
+            });
+        }
+        if b > end {
+            last = id;
+            end = b;
+        }
+    }
+    gaps
 }
 
 pub(super) fn compute(graph: &Graph, mut partial: bool) -> Timing {
@@ -61,7 +97,9 @@ pub(super) fn compute(graph: &Graph, mut partial: bool) -> Timing {
     let start_ms = windows.values().map(|p| p.0).min();
     let end_ms = windows.values().map(|p| p.1).max();
     let elapsed_ms = start_ms.zip(end_ms).map(|(a, b)| b - a);
-    let covered_ms = (!windows.is_empty()).then(|| union(windows.values().copied().collect()));
+    let uncovered = uncovered(&windows);
+    let missing: u64 = uncovered.iter().map(|g| g.end_ms - g.start_ms).sum();
+    let covered_ms = elapsed_ms.map(|elapsed| elapsed - missing);
     let mut calls = BTreeMap::new();
     let mut conflicts = BTreeSet::new();
     let mut seen = BTreeSet::new();
@@ -118,6 +156,7 @@ pub(super) fn compute(graph: &Graph, mut partial: bool) -> Timing {
         end_ms,
         elapsed_ms,
         covered_ms,
+        uncovered,
         summed_work_ms,
         spans,
         partial: partial || summed_work_ms.is_none(),

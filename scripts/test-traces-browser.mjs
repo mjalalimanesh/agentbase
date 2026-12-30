@@ -72,6 +72,9 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   const text = await main.locator('pre').innerText();
   assert.ok(!text.includes('Synthetic failure'));
   assert.match(text,/UnobservedHandoff/);
+  assert.match(text,/DependencyWait · spans .* · link .* · 1300 ms/);
+  assert.match(text,/RepeatedFailure · spans /);
+  assert.ok(!text.includes('check-1'));
   const result = page.waitForEvent('download');
   await btn('Download audit').click();
   const download=await result;
@@ -98,6 +101,40 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await act('Delete permanently');
   await show('Investigate a failed workflow');
   assert.equal((await client.list()).records.length,0);
+
+  const timed = {version:1,traceId:'timing',observedThroughMs:18000,sources:[
+    {id:'a',traceId:'scope',format:'agentbase',spans:[
+      {id:'entry',parentId:null,role:'workflow',outcome:'finished',startMs:1000,endMs:5000},
+      {id:'nested',parentId:'entry',role:'tool',outcome:'finished',startMs:1400,endMs:1800},
+      {id:'open',parentId:null,role:'agent',outcome:'open',startMs:1700},
+      {id:'closing',parentId:null,role:'check',outcome:'succeeded',startMs:9000,endMs:10000},
+    ]},
+  ],details:[
+    {span:'a/open',lastProgressMs:4300,budgetMs:5000,runtime:'codex'},
+    {span:'a/closing',stage:'review'},
+  ]};
+  await btn('Review file').click();
+  await attach(JSON.stringify(timed));
+  await act('Preview locally');
+  await show('File preview');
+  await view('Timeline');
+  await timeline.getByText(/4 s uncovered · 1 interval/).click();
+  await show(/\+4 s to \+8 s/);
+  await timeline.getByRole('button',{name:'04 Review',exact:true}).click();
+  await details.getByText(/Review · Check/).waitFor();
+  assert.equal(await timeline.getByRole('button',{name:/Step 04 Review/,pressed:true}).count(),1);
+  await timeline.getByRole('button',{name:'01 Workflow',exact:true}).click();
+  await details.getByText('Workflow · Workflow').waitFor();
+  await capture('trace-uncovered');
+  await view('Diagnostics');
+  await show('Possible stall');
+  await btn('03 Agent').click();
+  await details.getByText('Reported runtime · codex').waitFor();
+  await details.getByText(/Inactivity budget 5 s/).waitFor();
+  await width();
+  await view('Audit');
+  assert.match(await main.locator('pre').innerText(),/4000 to 8000 · after .* · before /);
+  await btn('All traces').click();
 
   const conflicted = JSON.parse(example);
   conflicted.links.push({id:'conflict',kind:'handoff',from:conflicted.links[0].via,

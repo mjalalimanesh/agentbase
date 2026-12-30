@@ -80,6 +80,7 @@ export interface Analysis {
     startMs: Measured; endMs: Measured; elapsedMs: Measured; coveredMs: Measured; summedWorkMs: Measured;
     partial: boolean;
     spans: { span: string; durationMs: Measured; selfMs: Measured; repeatedCall: boolean }[];
+    uncovered: { after: string; before: string; startMs: number; endMs: number }[];
   };
   tools: { total: number; byTool: Partial<Record<Tool, number>>; repeatedIds: number; partial: boolean };
   charges: { tokens: Total; cpuMs: Total; costMicrosUsd: Total };

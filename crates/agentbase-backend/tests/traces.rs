@@ -231,6 +231,7 @@ fn multi_source_totals_use_intervals_and_respect_inclusive_provider_usage() {
     let analysis = analyze(&graph(&demo()));
     assert_eq!(analysis.timing.elapsed_ms, Some(10_000));
     assert_eq!(analysis.timing.covered_ms, Some(10_000));
+    assert!(analysis.timing.uncovered.is_empty());
     assert_eq!(analysis.timing.summed_work_ms, Some(14_900));
     assert_eq!(analysis.timing.spans[0].self_ms, Some(600));
     assert!(analysis.timing.partial);
@@ -277,6 +278,15 @@ fn nested_unknown_timing_hidden_intervals_and_unmeasured_totals_are_distinct() {
     let a = analyze(&graph(&v));
     assert_eq!(a.timing.elapsed_ms, Some(170));
     assert_eq!(a.timing.covered_ms, Some(120));
+    assert_eq!(a.timing.uncovered.len(), 1);
+    let gap = &a.timing.uncovered[0];
+    assert_eq!((gap.start_ms, gap.end_ms), (100, 150));
+    let g = graph(&v);
+    assert_eq!(gap.after, g.spans[0].id);
+    assert_eq!(gap.before, g.spans[3].id);
+    let record = audit(&g, &a, &assess(&g));
+    assert!(record.contains("100 to 150 · after"));
+    assert!(!record.contains("DependencyWait"));
     assert_eq!(a.timing.summed_work_ms, Some(145));
     assert_eq!(a.timing.spans[0].self_ms, Some(45));
     assert!(a.timing.partial);
@@ -344,6 +354,11 @@ fn watermark_and_budget_required_for_stalls_expected_retries_and_slow_work_are_c
     assert_eq!(a.patterns.len(), 1);
     assert_eq!(a.patterns[0].kind, PatternKind::PossibleStall);
     assert_eq!(a.patterns[0].duration_ms, Some(799000));
+    let g = graph(&v);
+    let record = audit(&g, &a, &assess(&g));
+    assert!(record.contains("PossibleStall"));
+    assert!(record.contains("Source cutoff 800000"));
+    assert!(record.contains("Last progress 1000 · budget 10000 ms"));
 }
 
 #[test]
@@ -433,6 +448,17 @@ fn delegation_incident_links_external_findings_and_omits_unrelated_activity() {
         assert!(!report.contains(forbidden));
     }
     assert!(report.contains("UnobservedHandoff"));
+    assert!(report.contains("Reported wait 1300 ms"));
+    assert!(report.contains("Stage Test"));
+    for pattern in analyze(&g).patterns {
+        let row = report
+            .lines()
+            .find(|line| line.starts_with(&format!("{:?} · spans", pattern.kind)))
+            .unwrap();
+        for id in pattern.spans.iter().chain(&pattern.link) {
+            assert!(row.contains(&id.as_str()[..16]));
+        }
+    }
     for id in review
         .anchors
         .iter()
@@ -584,4 +610,64 @@ fn a_single_handoff_cannot_certify_competing_deliveries_or_grants() {
     v["links"][1] = json!({"id":"direct","from":"a/source","kind":"handoff","to":"a/two"});
     v["links"][0]["via"] = Value::Null;
     assert_eq!(resolved(&graph(&v), LinkKind::Handoff), 2);
+}
+
+#[test]
+fn coverage_accounts_for_touching_nested_disjoint_and_unknown_intervals() {
+    // Compare the sweep with a direct union of individual milliseconds for
+    // every subset. A point has an instant but adds no observed duration.
+    let candidates = [
+        (5, 10),
+        (6, 7),
+        (4, 8),
+        (10, 15),
+        (16, 18),
+        (20, 20),
+        (22, 23),
+    ];
+    for mask in 0..(1 << candidates.len()) {
+        let mut rows = vec![
+            json!({"id":"open","parentId":null,"role":"agent","startMs":2,"outcome":"open"}),
+            json!({"id":"invalid","parentId":null,"role":"model","startMs":35,"endMs":1,"outcome":"failed"}),
+        ];
+        let mut expected = [false; 24];
+        for (i, (start, end)) in candidates.into_iter().enumerate() {
+            if mask & (1 << i) != 0 {
+                rows.push(json!({"id":i.to_string(),"parentId":null,"role":"tool","startMs":start,"endMs":end,"outcome":"finished"}));
+                expected[start..end].fill(true);
+            }
+        }
+        let mut g = graph(&native(json!(rows), json!([])));
+        g.spans.reverse();
+        let t = analyze(&g).timing;
+        assert!(t.partial);
+        if mask == 0 {
+            assert!(t.uncovered.is_empty());
+            assert_eq!(t.covered_ms, None);
+            assert_eq!(t.elapsed_ms, None);
+            continue;
+        }
+        assert_eq!(
+            t.covered_ms,
+            Some(expected.iter().filter(|x| **x).count() as u64)
+        );
+        let mut unobserved = 0;
+        for gap in &t.uncovered {
+            assert!(gap.start_ms < gap.end_ms);
+            assert!(
+                g.spans
+                    .iter()
+                    .any(|s| s.id == gap.after && s.end_ms == Some(gap.start_ms))
+            );
+            assert!(
+                g.spans
+                    .iter()
+                    .any(|s| s.id == gap.before && s.start_ms == Some(gap.end_ms))
+            );
+            let window = &expected[gap.start_ms as usize..gap.end_ms as usize];
+            assert!(window.iter().all(|seen| !seen));
+            unobserved += gap.end_ms - gap.start_ms;
+        }
+        assert_eq!(t.elapsed_ms, Some(t.covered_ms.unwrap() + unobserved));
+    }
 }

@@ -83,6 +83,19 @@ pub fn audit(graph: &Graph, analysis: &Analysis, security: &Security) -> String 
             "reported"
         }
     );
+    if !analysis.timing.uncovered.is_empty() {
+        out.push_str("No complete span covers the following intervals. Activity and clock alignment are unknown.\n");
+    }
+    for gap in &analysis.timing.uncovered {
+        let _ = writeln!(
+            out,
+            "  {} to {} · after {} · before {}",
+            relative(Some(gap.start_ms)),
+            relative(Some(gap.end_ms)),
+            short(&gap.after),
+            short(&gap.before),
+        );
+    }
     total(&mut out, "Tokens", &analysis.charges.tokens);
     total(&mut out, "CPU ms", &analysis.charges.cpu_ms);
     total(
@@ -100,6 +113,34 @@ pub fn audit(graph: &Graph, analysis: &Analysis, security: &Security) -> String 
             "reported"
         }
     );
+    out.push_str("\nDiagnostic patterns\n");
+    out.push_str("Review these experimental matches against the source. The cause and live status remain unknown.\n");
+    if graph.observed_through_ms.is_some() {
+        let _ = writeln!(out, "Source cutoff {}", relative(graph.observed_through_ms));
+    }
+    if analysis.patterns.is_empty() {
+        out.push_str("No patterns matched the submitted observations.\n");
+    }
+    for pattern in &analysis.patterns {
+        let _ = write!(
+            out,
+            "{:?} · spans {}",
+            pattern.kind,
+            pattern
+                .spans
+                .iter()
+                .map(short)
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        if let Some(link) = &pattern.link {
+            let _ = write!(out, " · link {}", short(link));
+        }
+        if let Some(ms) = pattern.duration_ms {
+            let _ = write!(out, " · {ms} ms");
+        }
+        out.push('\n');
+    }
     out.push_str("\nIncident review\n");
     if security.incidents.is_empty() {
         out.push_str(
@@ -187,8 +228,27 @@ pub fn audit(graph: &Graph, analysis: &Analysis, security: &Security) -> String 
             grants(span.grants.as_ref()),
             grants(span.used.as_ref())
         );
+        if let Some(runtime) = span.runtime {
+            let _ = writeln!(out, "  Runtime {runtime:?}");
+        }
+        if let Some(stage) = span.stage {
+            let _ = writeln!(out, "  Stage {stage:?}");
+        }
         if let Some(tool) = span.tool {
-            let _ = writeln!(out, "  Tool {tool:?}");
+            let _ = writeln!(
+                out,
+                "  Tool {tool:?} · call {} · operation {}",
+                span.call.as_ref().map(short).unwrap_or("unknown"),
+                span.operation.as_ref().map(short).unwrap_or("unknown")
+            );
+        }
+        if span.last_progress_ms.is_some() || span.budget_ms.is_some() {
+            let _ = writeln!(
+                out,
+                "  Last progress {} · budget {} ms",
+                relative(span.last_progress_ms),
+                number(span.budget_ms)
+            );
         }
         if !span.gaps.is_empty() {
             let _ = writeln!(out, "  Coverage gaps {:?}", span.gaps);
@@ -216,6 +276,12 @@ pub fn audit(graph: &Graph, analysis: &Analysis, security: &Security) -> String 
                 "  Expected grants {}",
                 grants(e.expected_grants.as_ref())
             );
+        }
+        if e.planned {
+            out.push_str("  Planned retry\n");
+        }
+        if let Some(wait) = e.wait_ms {
+            let _ = writeln!(out, "  Reported wait {wait} ms");
         }
         if let Some(reason) = r.reason {
             let _ = writeln!(out, "  Unresolved · {reason:?}");

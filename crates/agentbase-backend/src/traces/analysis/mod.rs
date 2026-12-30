@@ -10,7 +10,7 @@ pub use metrics::{Charges, Total};
 pub use patterns::{Pattern, PatternKind};
 use serde::Serialize;
 use std::collections::BTreeMap;
-pub use timing::{SpanTime, Timing};
+pub use timing::{SpanTime, Timing, Uncovered};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

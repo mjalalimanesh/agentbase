@@ -5,7 +5,8 @@ mod audit;
 pub use audit::audit;
 mod graph;
 pub use analysis::{
-    Analysis, Charges, Pattern, PatternKind, SpanTime, Timing, ToolCounts, Total, analyze,
+    Analysis, Charges, Pattern, PatternKind, SpanTime, Timing, ToolCounts, Total, Uncovered,
+    analyze,
 };
 mod input;
 mod model;
