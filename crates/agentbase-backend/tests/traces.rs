@@ -51,6 +51,10 @@ fn two_native_traces_have_explicit_handoffs_and_a_visible_missing_destination() 
         1
     );
     assert_eq!(g.gaps.len(), 1);
+    assert_eq!(g.work_links.len(), 13);
+    for r in &g.relationships {
+        assert_eq!(g.work_links.contains(&r.link.id), r.carries_work());
+    }
     assert_eq!(g.gaps[0].reason, Reason::UnobservedHandoff);
     assert_eq!(g.findings.len(), 2);
     let attempts: Vec<_> = g
@@ -563,6 +567,7 @@ fn a_single_handoff_cannot_certify_competing_deliveries_or_grants() {
     let ambiguous = |v: &Value| {
         let g = graph(v);
         assert_eq!(resolved(&g, LinkKind::Handoff), 0);
+        assert_eq!(g.work_links.len(), 1);
         assert!(
             g.relationships
                 .iter()

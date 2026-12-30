@@ -11,6 +11,13 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   const timeline = main.getByRole('region',{name:'Trace timeline'});
   const details = main.getByRole('region',{name:'Step evidence'});
   const nav = main.getByRole('navigation',{name:'Trace views'});
+  const filter = main.getByRole('region',{name:'Find trace steps'});
+  const search = filter.getByRole('searchbox');
+  const scope = filter.getByRole('combobox');
+  const visibleSteps = async (panel,expected) => {
+    const names = await panel.getByRole('button',{name:/^Step /}).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')));
+    assert.deepEqual(names.map(name => Number(name.split(' ')[1])),expected);
+  };
   const view = name => nav.getByRole('button',{name,exact:true}).click();
   const center = () => nav.evaluate(el => el.scrollIntoView({block:'start'}));
   const attach = value => dialog.getByLabel('Trace file',{exact:true}).setInputFiles({
@@ -49,6 +56,51 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await capture('trace-map');
   await map.getByRole('button',{name:'Zoom out'}).click();
   await map.getByRole('button',{name:'Reset zoom'}).click();
+
+  // The inferred delivery is visible on the map, but never propagates work.
+  await scope.selectOption('downstream');
+  await visibleSteps(map,[11]);
+  await scope.selectOption('gap');
+  await visibleSteps(map,[11]);
+  await scope.selectOption('failure');
+  await visibleSteps(map,[4,7,8]);
+  await search.fill('shell failed');
+  await visibleSteps(map,[7,8]);
+  await search.press('Enter');
+  await map.getByRole('button',{name:/^Step 08 /,pressed:true}).waitFor();
+  await search.press('Shift+Enter');
+  await map.getByRole('button',{name:/^Step 07 /,pressed:true}).waitFor();
+  await scope.selectOption('task');
+  assert.equal(await search.inputValue(),'');
+  await visibleSteps(map,[7,8]);
+  await btn('Next matching step').click();
+  await show('Task at step 07.');
+  await view('Timeline');
+  await visibleSteps(timeline,[7,8]);
+  await timeline.getByRole('button',{name:/^Step 08 Test, Failed, 1 s/,pressed:true}).waitFor();
+  await btn('Previous matching step').click();
+  await timeline.getByRole('button',{name:/^Step 07 Test, Failed, 800 ms/,pressed:true}).waitFor();
+  await scope.selectOption('downstream');
+  await visibleSteps(timeline,[7,8,10]);
+  await timeline.getByRole('button',{name:/^Step 10 /}).click();
+  await scope.selectOption('upstream');
+  await visibleSteps(timeline,[1,3,4,7,8,10]);
+  await view('Map');
+  await center();
+  await capture('trace-upstream');
+  await visibleSteps(map,[1,3,4,7,8,10]);
+  await search.fill('PRIVATE-LOOKUP');
+  await show(/No matching steps/);
+  assert.equal(await details.count(),0);
+  assert.ok(!page.url().includes('PRIVATE'));
+  await search.press('Escape');
+  await search.fill('07');
+  await visibleSteps(map,[7]);
+  // A cited endpoint outside the search clears filters and stays selected.
+  await details.getByRole('button',{name:'08 Test',exact:true}).click();
+  await map.getByRole('button',{name:/^Step 08 /,pressed:true}).waitFor();
+  assert.equal(await search.inputValue(),'');
+  await map.getByRole('button',{name:/^Step .* Release Handoff/}).click();
   await view('Timeline');
   assert.equal(await timeline.getByRole('button',{name:/Release/,pressed:true}).count(),1);
   await timeline.getByRole('button',{name:/Test, Failed/}).first().click();
@@ -79,6 +131,11 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await btn('Download audit').click();
   const download=await result;
   assert.equal((await readFile(await download.path(),'utf8')).trim(),text.trim());
+  const incidentSpan = text.match(/RepeatedFailure · spans ([a-f0-9]{16})/)[1];
+  await view('Map');
+  await search.fill('#'+incidentSpan);
+  await visibleSteps(map,[7]);
+  await btn('Clear filters').click();
   await btn('Save trace').click();
   await act('Cancel');
   assert.equal((await client.list()).records.length,0);
@@ -124,7 +181,7 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await details.getByText(/Review · Check/).waitFor();
   assert.equal(await timeline.getByRole('button',{name:/Step 04 Review/,pressed:true}).count(),1);
   await timeline.getByRole('button',{name:'01 Workflow',exact:true}).click();
-  await details.getByText('Workflow · Workflow').waitFor();
+  await details.getByRole('heading',{name:'Workflow',exact:true}).waitFor();
   await capture('trace-uncovered');
   await view('Diagnostics');
   await show('Possible stall');
@@ -152,6 +209,34 @@ if (process.platform !== 'win32') await projectBrowser(async fixture => {
   await width();
   await btn('All traces').click();
   await show('Investigate a failed workflow');
+
+  // Maximum-size trace with a deep branch on a narrow screen.
+  const large = {version:1,traceId:'large',sources:[
+    {id:'a',traceId:'flow',format:'agentbase',spans:Array.from({length:192},(_,i) => ({
+      id:'s'+i,parentId:i===0?null:'s'+(i-1),role:'agent',startMs:i,endMs:400-i,outcome:'finished',
+    }))},
+  ]};
+  await btn('Review file').click();
+  await attach(JSON.stringify(large));
+  await act('Preview locally');
+  await show('File preview');
+  await btn('Previous matching step').click();
+  const last = map.getByRole('button',{name:/Step 192 /,pressed:true});
+  await last.waitFor();
+  await page.waitForFunction(() => {
+    const box = document.querySelector('[aria-label="Scrollable workflow graph"]');
+    if (!box) return false;
+    const selected = box.querySelector('[aria-pressed="true"]')?.getBoundingClientRect();
+    return selected && selected.right <= box.getBoundingClientRect().right + 1;
+  });
+  await width();
+  await view('Timeline');
+  await timeline.getByRole('button',{name:/Step 192 /,pressed:true}).waitFor();
+  await search.fill('192');
+  await visibleSteps(timeline,[192]);
+  await timeline.getByRole('button',{name:/Step 192 Agent, Finished, 18 ms/,pressed:true}).waitFor();
+  await width();
+  await btn('All traces').click();
 
   const external = JSON.parse(example);
   external.traceId='PRIVATE-EXAMPLE';

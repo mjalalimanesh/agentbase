@@ -59,6 +59,7 @@ export interface Graph {
   id: string;
   spans: Span[];
   relationships: Relationship[];
+  workLinks: string[];
   findings: { id: string; source: string; span: string; signal: string; severity: Severity; atMs: Measured }[];
   gaps: { span: string; reason: string }[];
 }

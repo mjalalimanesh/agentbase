@@ -27,7 +27,7 @@ function UncoveredIntervals({ nav }: { nav: Navigation }) {
 }
 
 export function TraceTimeline({ nav }: { nav: Navigation }) {
-  const { graph, analysis: { timing } } = nav.report;
+  const { displayed: graph, report: { analysis: { timing } } } = nav;
   const panel = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function TraceTimeline({ nav }: { nav: Navigation }) {
     if (el.offsetTop < container.scrollTop || el.offsetTop + el.offsetHeight > container.scrollTop + container.clientHeight) {
       container.scrollTop = el.offsetTop - container.clientHeight / 2;
     }
-  }, [nav.selected]);
+  }, [nav.selected, graph]);
   const scale = timing.elapsedMs ?? 0;
   return (
     <section className="rounded-xl overflow-hidden border border-line bg-surface" aria-label="Trace timeline">
@@ -56,7 +56,8 @@ export function TraceTimeline({ nav }: { nav: Navigation }) {
         </div>}
       </header>
       <div ref={panel} className="max-h-[30rem] overflow-auto divide-y divide-line relative">
-        {graph.spans.map((s, i) => {
+        {graph.spans.map(s => {
+          const i = nav.order.get(s.id)!;
           const selected = s.id === nav.selected?.id;
           const ms = timing.spans[i].durationMs;
           const positioned = scale && ms != null && s.startMs != null && timing.startMs != null;

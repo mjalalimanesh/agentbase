@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { plural, type Navigation } from "@/components/traces/display";
 import { Diagnostics, Totals } from "@/components/traces/Diagnostics";
 import { Coverage, Evidence, RelationshipRow } from "@/components/traces/Evidence";
+import { allSteps, filterSteps, indexSteps, type Selection } from "@/components/traces/navigation";
+import { TraceFilter } from "@/components/traces/TraceFilter";
 import { TraceMap } from "@/components/traces/TraceMap";
 import { TraceTimeline } from "@/components/traces/TraceTimeline";
 import { TraceSecurity } from "@/components/traces/TraceSecurity";
@@ -31,13 +33,22 @@ export function TraceViewer({ report }: { report: Report }) {
   const [view, setView] = useState<View>("Map");
   const [id, setId] = useState(() => graph.spans.find(s => s.outcome === "failed")?.id ?? graph.spans[0]?.id);
   const order = useMemo(() => new Map(graph.spans.map((s, i) => [s.id, i])), [graph]);
+  const [selection, setSelection] = useState<Selection>(allSteps);
+  const index = useMemo(() => indexSteps(graph), [graph]);
+  const displayed = useMemo(() => filterSteps(graph, selection, index), [graph, selection, index]);
+  const selected = displayed.spans.find(s => s.id === id) ?? displayed.spans[0];
+  const change = (value: Selection) => {
+    if (selected) setId(selected.id);
+    setSelection(value);
+  };
   const bar = useRef<HTMLElement>(null);
   const inspect = (id: string) => {
+    if (!displayed.spans.some(s => s.id === id)) setSelection(allSteps);
     setId(id);
     if (view !== "Timeline") setView("Map");
     requestAnimationFrame(() => bar.current?.scrollIntoView({ block: "start" }));
   };
-  const nav: Navigation = { report, selected: graph.spans.find(s => s.id === id), order, inspect, pick: setId };
+  const nav: Navigation = { report, displayed, gapSteps: index.gaps, selected, order, inspect, pick: setId };
   const proposals = graph.relationships.filter(r => r.state === "inferred");
   const active = view === "Map" || view === "Timeline";
   return <>
@@ -55,8 +66,11 @@ export function TraceViewer({ report }: { report: Report }) {
     </nav>
     {view !== "Audit" && <Coverage nav={nav} />}
     {active && <>
-      {graph.spans.length > 0 && (view === "Map" ? <TraceMap nav={nav} /> : <TraceTimeline nav={nav} />)}
-      <Evidence nav={nav} />
+      {graph.spans.length > 0 && <TraceFilter nav={nav} selection={selection} change={change} />}
+      {displayed.spans.length > 0 && (view === "Map" ? <TraceMap nav={nav} /> : <TraceTimeline nav={nav} />)}
+      {!selected && graph.spans.length > 0
+        ? <Card className="text-sm text-ink-muted">No matching steps. Try a step number or a shortened ID from the audit.</Card>
+        : <Evidence nav={nav} />}
       {proposals.length > 0 && <details className="text-sm bg-surface border border-line rounded-xl px-4 py-3">
         <summary className="cursor-pointer font-medium">Inferred links · {proposals.length}</summary>
         <p className="text-xs text-ink-muted mt-3">Suggested by the source. These links are excluded from timing and incident paths.</p>

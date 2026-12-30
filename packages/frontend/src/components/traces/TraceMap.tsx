@@ -6,7 +6,7 @@ import { formats, human, icons, role, step, title, type Navigation } from "@/com
 import { connection, layout, nodeHeight, nodeWidth, pathBetween } from "@/components/traces/layout";
 
 export function TraceMap({ nav }: { nav: Navigation }) {
-  const { graph } = nav.report;
+  const { displayed: graph, gapSteps: gaps } = nav;
   const diagram = useMemo(() => layout(graph), [graph]);
   const frame = useRef<HTMLDivElement>(null);
   const marker = useId();
@@ -43,12 +43,6 @@ export function TraceMap({ nav }: { nav: Navigation }) {
     const ids = [r.link.from, r.link.to, r.link.via];
     if (ids.includes(nav.selected?.id ?? "")) ids.forEach(id => related.add(id));
   }
-  const gaps = new Set(graph.gaps.map(g => g.span));
-  for (const r of graph.relationships) {
-    if (r.state !== "unresolved" && !r.timingMismatch) continue;
-    gaps.add(r.link.from);
-    if (r.link.to) gaps.add(r.link.to);
-  }
   return (
     <section aria-label="Relationship map" className="rounded-xl border border-line bg-surface overflow-hidden">
       <header className="px-4 py-2 border-b border-line flex flex-wrap gap-3 items-center text-xs text-ink-muted">
@@ -65,7 +59,7 @@ export function TraceMap({ nav }: { nav: Navigation }) {
         </div>
       </header>
 
-<div ref={frame} className="max-h-[30rem] overflow-auto bg-base" tabIndex={0} aria-label="Scrollable workflow graph"
+      <div ref={frame} className="max-h-[30rem] overflow-auto bg-base" tabIndex={0} aria-label="Scrollable workflow graph"
         style={{ backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)", backgroundSize: "17px 17px" }}>
         <div className="relative mx-auto overflow-hidden" style={{ width: Math.floor(diagram.width * scale), height: Math.ceil(diagram.height * scale) }}>
           <div className="relative origin-top-left" style={{ width: diagram.width, height: diagram.height, transform: "scale(" + scale + ")" }}>
@@ -89,11 +83,12 @@ export function TraceMap({ nav }: { nav: Navigation }) {
                   opacity={important || proposed ? 1 : .62} markerEnd={"url(#" + marker + tone + ")"} />;
               })}
             </svg>
-            {graph.spans.map((s, i) => {
+            {graph.spans.map(s => {
+              const i = nav.order.get(s.id)!;
               const pos = diagram.points.get(s.id)!;
               const Icon = icons[s.role];
               const failed = s.outcome === "failed";
-              const gap = gaps.has(s.id) || !!s.gaps.length;
+              const gap = gaps.has(s.id);
               return <button type="button" key={s.id} aria-pressed={active(s.id)}
                 aria-label={"Step " + step(i) + " " + title(s) + " " + role(s) + ", " + human(s.outcome) + (gap ? ", gap" : "")}
                 style={{ left: pos.x, top: pos.y, width: nodeWidth, height: nodeHeight }}

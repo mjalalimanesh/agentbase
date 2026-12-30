@@ -31,6 +31,8 @@ export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
 
 export interface Navigation {
   report: Report;
+  displayed: Pick<Graph, "spans" | "relationships">;
+  gapSteps: Set<string>;
   selected?: Span;
   order: Map<string, number>;
   pick: (id: string) => void;

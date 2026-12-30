@@ -201,7 +201,7 @@ Use E.1–E.5 as input. Apply consent, redaction, access controls and retention 
 - [x] **4.11** Define trace, task, attempt, parent, handoff and dependency identifiers across runtimes. Test retries, concurrent branches, missing parents and clock skew.
   - The [v1 identity contract](trace-format.md) and [Rust suite](../crates/agentbase-backend/tests/traces.rs) cover namespace isolation, distinct attempts, concurrent branches, cyclic or missing parents and skew. Source names never identify recipients. [Incremental HTTP checks](../scripts/test-traces.mjs) show how a later conflicting handoff withdraws earlier attribution on preview and save.
 - [x] **4.12** Build a graph and linked timeline for verified delegation, instrumented messages and handoffs. Display inferred links separately and allow unresolved spans.
-  - [Chromium](../scripts/test-traces-browser.mjs) verified shared selection between map, evidence and timeline, inferred link visibility, recorded transfers, unresolved delivery and the narrow layout.
+  - [Chromium](../scripts/test-traces-browser.mjs) verified shared selection between map, evidence and timeline, inferred link visibility, recorded transfers, unresolved delivery and the narrow layout. Search by audit citation and [follow work paths](traces.md#follow-a-step) without renumbering steps. Tests reach step 192 of a deep trace at 390 px.
 - [x] **4.13** Follow a task through two orchestration ecosystems using synthetic traces. Verify an uninstrumented handoff leaves a visible gap.
   - Follow the [synthetic workflow](traces.md) from an Agents SDK handoff to a LangSmith run, two failed tests and a reviewer. A second handoff still has a visible missing recipient even when its proposed link is shown.
 

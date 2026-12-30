@@ -10,7 +10,7 @@ export function connection(r: Relationship) {
 
 // Only resolved structural edges affect placement. A proposed link, generic
 // reference or reply can point backwards without moving either endpoint.
-export function layout(graph: Graph) {
+export function layout(graph: Pick<Graph, "spans" | "relationships">) {
   const parents = new Map<string, Set<string>>();
   for (const edge of graph.relationships) {
     if (edge.state !== "recorded" || !["parent", "delegation", "handoff"].includes(edge.link.kind)) continue;

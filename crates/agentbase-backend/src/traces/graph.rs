@@ -65,6 +65,8 @@ pub struct Graph {
     pub id: ResourceId,
     pub spans: Vec<Span>,
     pub relationships: Vec<Relationship>,
+    /// The same edge IDs used by incident analysis, for client path navigation.
+    pub work_links: BTreeSet<ResourceId>,
     pub findings: Vec<Finding>,
     pub gaps: Vec<Gap>,
 }
@@ -285,6 +287,11 @@ pub fn assemble(trace: &Trace) -> Graph {
         observed_through_ms: trace.observed_through_ms,
         id: trace.id.clone(),
         spans,
+        work_links: relationships
+            .iter()
+            .filter(|r| r.carries_work())
+            .map(|r| r.link.id.clone())
+            .collect(),
         relationships,
         findings: trace.findings.values().cloned().collect(),
         gaps,

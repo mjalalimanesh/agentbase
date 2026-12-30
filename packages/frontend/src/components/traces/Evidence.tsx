@@ -69,7 +69,7 @@ export function Evidence({ nav }: { nav: Navigation }) {
     <Card role="region" aria-label="Step evidence" className="space-y-4">
       <div className="flex items-center flex-wrap gap-2">
         <span className="text-xs font-mono text-ink-muted">{step(index)}</span>
-        <h3 className="font-semibold text-sm">{title(s)} · {role(s)}</h3>
+        <h3 className="font-semibold text-sm">{title(s)}{role(s) !== title(s) && " · " + role(s)}</h3>
         <OutcomeBadge outcome={s.outcome} />
         {s.runtime && <span className="text-xs text-ink-muted">Reported runtime · {s.runtime}</span>}
         <span className="text-xs text-ink-muted sm:ml-auto">{formats[s.format]} · {short(s.sourceTrace)} · Span {short(s.id)}</span>
